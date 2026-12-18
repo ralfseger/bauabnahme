@@ -264,9 +264,11 @@ function renderHome(){
   if($('#usrBtn'))$('#usrBtn').onclick=openUsers;
   if($('#newProj'))$('#newProj').onclick=()=>projForm();$('#dueBtn').onclick=openDue;
   if(!ROLE()){app.innerHTML='<div class="empty"><h2>Zugang noch nicht freigeschaltet</h2><p>Bitte den Administrator, dir eine Rolle und Projekte zuzuweisen.</p></div>';return}
-  if(!S.projects.length){if(!isAdmin()){app.innerHTML=`<div class="empty">${flagArt}<h2>Noch keine Projekte</h2><p>Dir wurde noch kein Projekt freigegeben.</p></div>`;return}app.innerHTML=`<div class="empty">${flagArt}<h2>Noch kein Projekt</h2><p>Lege ein Bauvorhaben an, lade Pläne hoch und setze Mängel direkt auf den Grundriss.</p><button class="btn y" id="np2">+ Erstes Projekt anlegen</button></div>`;$('#np2').onclick=()=>projForm();return}
+  if(!S.projects.length){if(!isAdmin()){app.innerHTML=`<div class="empty">${flagArt}<h2>Noch keine Projekte</h2><p>Dir wurde noch kein Projekt freigegeben.</p></div>`;return}app.innerHTML=`<div class="empty">${flagArt}<h2>Noch kein Projekt</h2><p>Lege ein Bauvorhaben an, lade Pläne hoch und setze Mängel direkt auf den Grundriss.</p><button class="btn y" id="np2">+ Erstes Projekt anlegen</button></div>`;$('#np2').onclick=()=>projForm();app.insertAdjacentHTML('beforeend','<p class="hint" style="text-align:center"><button class="btn" id="impBtn">Daten aus der Claude-Version importieren</button></p>');$('#impBtn').onclick=pickImport;return}
   app.innerHTML=`<div id="dueBox"></div><div class="grid">${S.projects.map(p=>{const c=p.counts||{total:0};const ab=p.abn||{};return `<button class="pc" data-p="${esc(p.id)}"><h3>${esc(p.name||'Ohne Namen')}</h3><div class="ad">${esc(p.adresse||'')}${ab.datum?` · ${esc(ab.art||'Abnahme')} am ${esc(fmtD(ab.datum))}`:''}</div>${isNU()?'<div class="leg">Deine Mängel öffnen</div>':barHtml(c)+(c.total?legHtml(c):'<div class="leg">Noch keine Einträge</div>')}</button>`}).join('')}</div>`;
   app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>openProject(b.dataset.p));
+  if(isAdmin()&&window.__pb)app.insertAdjacentHTML('beforeend','<p class="hint" style="margin-top:18px"><button class="btn" id="impBtn">Daten aus der Claude-Version importieren</button></p>');
+  if($('#impBtn'))$('#impBtn').onclick=pickImport;
   renderDueBox();if(Date.now()-S.dueAt>20000)loadDue().then(renderDueBox).catch(()=>{});
 }
 function projForm(p){
@@ -690,6 +692,36 @@ async function userForm(u){
   if($('#ufDel'))$('#ufDel').onclick=async()=>{if(!await ask(`Nutzer „${u.name||u.email}“ löschen? Die erfassten Mängel bleiben erhalten.`,'Löschen',true))return;try{await pb.collection('users').delete(u.id);toast('Nutzer gelöscht');openUsers()}catch(e){toast('Löschen fehlgeschlagen')}};
 }
 function genPw(){const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(const x of crypto.getRandomValues(new Uint8Array(12)))s+=a[x%a.length];return s}
+
+/* ---------- import (aus Claude-Version) ---------- */
+function pickImport(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>i.files[0]&&importAll(i.files[0]);i.click()}
+function b64Blob(b64,type){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})}
+async function importAll(file){
+  let X;try{X=JSON.parse(await file.text())}catch(e){toast('Die Datei ist kein gültiger Export.');return}
+  if(!X||X.format!=='bauabnahme-export'||!Array.isArray(X.projects)){toast('Die Datei ist kein Bauabnahme-Export.');return}
+  const done=new Set(S.projects.map(p=>p.importedFrom).filter(Boolean));const todo=X.projects.filter(p=>!done.has(p.id));
+  const nD=todo.reduce((n,p)=>n+(p.defects||[]).length,0);
+  if(!todo.length&&!(X.templates||[]).length){toast('Alle Projekte dieser Datei wurden schon importiert.',5000);return}
+  if(!await ask(`${todo.length} Projekt${todo.length===1?'':'e'} mit ${nD} Mängeln importieren?${X.projects.length>todo.length?` (${X.projects.length-todo.length} schon vorhanden, werden übersprungen)`:''}`,'Importieren'))return;
+  const amap={};let up=0,fail=0;
+  const asset=async id=>{if(!id)return null;if(id in amap)return amap[id];const a=(X.assets||{})[id];if(!a){amap[id]=null;fail++;return null}
+    try{toast(`Bild ${++up} wird hochgeladen …`,60000);amap[id]=await upload(b64Blob(a.b64,a.type||'image/jpeg'))}catch(e){amap[id]=null;fail++}return amap[id]};
+  try{
+    for(const P of todo){
+      const ref=S.colP.doc();const d={...P.data};delete d.id;d.importedFrom=P.id;
+      const ab={...(d.abn||{})};if(ab.sigAG)ab.sigAG=await asset(ab.sigAG);if(ab.sigAN)ab.sigAN=await asset(ab.sigAN);d.abn=ab;
+      await ref.set(d);
+      const pmap={};
+      for(const L of (P.plans||[])){const r=ref.collection('plans').doc();const v={...L.data};v.assetId=await asset(v.assetId);if(!v.assetId)continue;await r.set(v);pmap[L.id]=r.id}
+      for(const D of (P.defects||[])){const r=ref.collection('defects').doc();const v={...D.data};const ph=[];for(const a of (v.photos||[])){const n=await asset(a);if(n)ph.push(n)}v.photos=ph;
+        if(v.planId){if(pmap[v.planId])v.planId=pmap[v.planId];else{v.planId=null;v.x=null;v.y=null}}await r.set(v)}
+      toast(`„${d.name||'Projekt'}“ importiert`,2000);
+    }
+    const have=new Set(S.tpls.map(t=>(t.titel||'')+'|'+(t.gewerk||'')));let nt=0;
+    for(const T of (X.templates||[])){const k=(T.data.titel||'')+'|'+(T.data.gewerk||'');if(have.has(k))continue;await S.colT.doc().set(T.data);have.add(k);nt++}
+    S.dueAt=0;toast(`Import fertig: ${todo.length} Projekte, ${nD} Mängel, ${up-fail} Bilder${nt?`, ${nt} Vorlagen`:''}${fail?` – ${fail} Bilder fehlten`:''}`,8000);
+  }catch(e){toast('Import abgebrochen: '+(e.message||e.code||e)+'. Bereits importierte Projekte werden beim nächsten Versuch übersprungen.',9000)}
+}
 
 /* ---------- boot ---------- */
 (async()=>{

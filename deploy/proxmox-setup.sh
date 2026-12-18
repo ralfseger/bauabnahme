@@ -8,11 +8,14 @@ HOST="bauabnahme"
 say(){ printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
 
 command -v pct >/dev/null || { echo "Bitte in der Shell des Proxmox-Hosts ausführen."; exit 1; }
-if pct list | awk 'NR>1{print $3}' | grep -qx "$HOST"; then echo "Es gibt schon einen Container namens $HOST – Abbruch."; exit 1; fi
+if pct list | awk -v h="$HOST" 'NR>1 && $3==h{f=1} END{exit !f}'; then echo "Es gibt schon einen Container namens $HOST – Abbruch."; exit 1; fi
 
 read -rp "E-Mail-Adresse für den Administrator: " ADMIN_EMAIL </dev/tty
-[[ "$ADMIN_EMAIL" == *@*.* ]] || { echo "Ungültige E-Mail."; exit 1; }
-ADMIN_PASS="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20)"
+ADMIN_EMAIL="$(printf '%s' "$ADMIN_EMAIL" | tr -d '[:space:][:cntrl:]')"
+[[ "$ADMIN_EMAIL" =~ ^[^@\']+@[^@\']+\.[A-Za-z]{2,}$ ]] || { echo "Ungültige E-Mail: '$ADMIN_EMAIL'"; exit 1; }
+ADMIN_PASS="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-20)"
+[ ${#ADMIN_PASS} -ge 16 ] || { echo "Passwort konnte nicht erzeugt werden."; exit 1; }
+trap 'echo; echo "Abbruch in Zeile $LINENO – bitte die Ausgabe an Claude schicken."' ERR
 
 CTID="$(pvesh get /cluster/nextid)"
 STORAGE="$(pvesm status -content rootdir | awk 'NR>1 && $3=="active"{print $1}' | grep -x local-lvm || pvesm status -content rootdir | awk 'NR>1 && $3=="active"{print $1}' | head -1)"

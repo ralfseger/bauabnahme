@@ -2,6 +2,7 @@
 # Holt neue Versionen aus GitHub und startet bei Änderungen neu.
 set -euo pipefail
 BASE=/opt/bauabnahme; APP="$BASE/app"
+git config --global --get-all safe.directory 2>/dev/null | grep -qx "$APP" || git config --global --add safe.directory "$APP"
 changed=0
 if [ "${1:-}" != "--install-binary" ]; then
   git -C "$APP" fetch -q --depth 1 origin main

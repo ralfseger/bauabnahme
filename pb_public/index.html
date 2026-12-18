@@ -663,14 +663,19 @@ async function userForm(u){
   <div class="f"><label for="uR">Rolle</label><select id="uR" ${self?'disabled':''}>${Object.entries(RL).map(([k,l])=>`<option value="${k}" ${u.role===k?'selected':''}>${l}</option>`).join('')}</select></div>
   <div class="f" id="uFw"><label for="uF">Firma (genau wie im Feld „Verantwortliche Firma“ der Mängel)</label><input id="uF" list="uFl" value="${esc(u.firma)}"><datalist id="uFl">${firms.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
   <div class="f" id="uPw"><label>Projekte</label><label class="ck"><input type="checkbox" id="uAll" ${all?'checked':''}>Alle Projekte, auch künftige</label><div id="uPl">${S.projects.map(p=>`<label class="ck"><input type="checkbox" data-pid="${esc(p.id)}" ${sel.has(p.id)?'checked':''}>${esc(p.name||'Projekt')}</label>`).join('')||'<p class="hint">Noch keine Projekte.</p>'}</div></div>
-  <div class="f"><label for="uP">${n?'Passwort * (mind. 8 Zeichen)':'Neues Passwort (leer lassen = unverändert)'}</label><input id="uP" type="text" autocomplete="new-password" value="${n?esc(genPw()):''}"></div>
-  ${n?'<p class="hint">Das Passwort teilst du dem Nutzer am besten getrennt vom Link mit (z. B. per SMS).</p>':''}
+  ${n?'<label class="ck"><input type="checkbox" id="uInv" checked>Einladung per E-Mail senden – der Nutzer legt sein Passwort selbst fest</label>':''}
+  <div class="f" id="uPf"><label for="uP">${n?'Passwort * (mind. 8 Zeichen)':'Neues Passwort (leer lassen = unverändert)'}</label><input id="uP" type="text" autocomplete="new-password" value="${n?esc(genPw()):''}"></div>
+  ${n?'<p class="hint" id="uPh">Ohne Einladung: Passwort dem Nutzer getrennt vom Link mitteilen (z. B. per SMS).</p>':'<button class="btn" id="uSend">Einladung / Passwort-Link erneut senden</button>'}
   </div><div class="foot">${n||self?'<span></span>':'<button class="btn red" id="ufDel">Nutzer löschen</button>'}<button class="btn y" id="ufOk">${n?'Anlegen':'Speichern'}</button></div>`);
   S.sheetClose=closeSheet;$('#ufX').onclick=openUsers;
   const vis=()=>{const r=$('#uR').value;$('#uFw').hidden=r!=='nachunternehmer';$('#uPw').hidden=r==='admin';$('#uPl').hidden=$('#uAll').checked};
+  const vis2=()=>{const inv=$('#uInv');if(inv){$('#uPf').hidden=inv.checked;$('#uPh').hidden=inv.checked}};
+  if($('#uInv'))$('#uInv').onchange=vis2;vis2();
+  if($('#uSend'))$('#uSend').onclick=async()=>{try{await pb.collection('users').requestPasswordReset(u.email);toast(`Mail an ${u.email} gesendet`,4000)}catch(e){toast('Mail konnte nicht gesendet werden – Mail-Einstellungen in der Verwaltung prüfen.',6000)}};
   $('#uR').onchange=vis;$('#uAll').onchange=vis;vis();
   $('#ufOk').onclick=async()=>{
-    const role=$('#uR').value,email=$('#uE').value.trim(),pw=$('#uP').value,firma=$('#uF').value.trim();
+    const inv=n&&$('#uInv')&&$('#uInv').checked;
+    const role=$('#uR').value,email=$('#uE').value.trim(),pw=inv?genPw()+genPw():$('#uP').value,firma=$('#uF').value.trim();
     if(!/^\S+@\S+\.\S+$/.test(email)){toast('Bitte eine gültige E-Mail eingeben');return}
     if(role==='nachunternehmer'&&!firma){toast('Für Nachunternehmer bitte die Firma eintragen');return}
     if((n||pw)&&pw.length<8){toast('Passwort: mindestens 8 Zeichen');return}
@@ -678,7 +683,9 @@ async function userForm(u){
     const body={name:$('#uN').value.trim(),email,firma:role==='nachunternehmer'?firma:'',projects:role==='admin'?'':projects,verified:true};
     if(!self)body.role=role;if(pw){body.password=pw;body.passwordConfirm=pw}
     $('#ufOk').disabled=true;
-    try{if(n)await pb.collection('users').create({...body,emailVisibility:false});else await pb.collection('users').update(u.id,body);toast(n?'Nutzer angelegt':'Gespeichert');openUsers()}
+    try{if(n)await pb.collection('users').create({...body,emailVisibility:false});else await pb.collection('users').update(u.id,body);
+      if(inv){try{await pb.collection('users').requestPasswordReset(email);toast(`Nutzer angelegt, Einladung an ${email} gesendet`,5000)}catch(e){toast('Nutzer angelegt, aber die Mail ging nicht raus – Mail-Einstellungen prüfen und „Einladung erneut senden“ nutzen.',8000)}}
+      else toast(n?'Nutzer angelegt':'Gespeichert');openUsers()}
     catch(e){const d=e&&e.response&&e.response.data||{};toast(d.email?'Diese E-Mail ist schon vergeben oder ungültig.':'Speichern fehlgeschlagen ('+(e.message||e.status)+')',5000);$('#ufOk').disabled=false}};
   if($('#ufDel'))$('#ufDel').onclick=async()=>{if(!await ask(`Nutzer „${u.name||u.email}“ löschen? Die erfassten Mängel bleiben erhalten.`,'Löschen',true))return;try{await pb.collection('users').delete(u.id);toast('Nutzer gelöscht');openUsers()}catch(e){toast('Löschen fehlgeschlagen')}};
 }

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passwort festlegen – Bauabnahme</title>
+<style>
+body{margin:0;font-family:-apple-system,system-ui,Helvetica,Arial,sans-serif;background:#1f2328;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}
+form{background:#fff;color:#16181b;border-radius:16px;padding:24px;width:min(380px,100%);display:grid;gap:12px;border-top:6px solid #ffd400;box-sizing:border-box}
+h1{margin:0;font-size:22px}p{margin:0;color:#62676d;font-size:14px}
+input{min-height:46px;border:1px solid #dcddd9;border-radius:10px;padding:8px 12px;font-size:16px;width:100%;box-sizing:border-box}
+button,a.b{min-height:46px;border:0;border-radius:10px;background:#ffd400;color:#1f2328;font-weight:700;font-size:16px;display:grid;place-items:center;text-decoration:none}
+.err{color:#c62828;font-weight:600;min-height:1em}
+</style></head><body>
+<form id="f"><h1>Passwort festlegen</h1><p>Wähle ein Passwort für die Bauabnahme (mindestens 8 Zeichen).</p>
+<input id="p1" type="password" autocomplete="new-password" placeholder="Neues Passwort" minlength="8" required>
+<input id="p2" type="password" autocomplete="new-password" placeholder="Passwort wiederholen" minlength="8" required>
+<div class="err" id="x"></div><button>Speichern</button></form>
+<script src="pocketbase.js"></script>
+<script>
+const pb=new PocketBase(location.origin),f=document.getElementById('f'),x=document.getElementById('x');
+const token=new URLSearchParams(location.search).get('token');
+if(!token){x.textContent='Der Link ist unvollständig. Bitte den Link aus der E-Mail verwenden.'}
+f.onsubmit=async e=>{e.preventDefault();x.textContent='';const a=p1.value,b=p2.value;
+  if(a!==b){x.textContent='Die Passwörter stimmen nicht überein.';return}
+  if(a.length<8){x.textContent='Mindestens 8 Zeichen.';return}
+  f.querySelector('button').disabled=true;
+  try{await pb.collection('users').confirmPasswordReset(token,a,b);
+    f.innerHTML='<h1>Fertig ✓</h1><p>Dein Passwort ist gespeichert. Melde dich jetzt mit deiner E-Mail-Adresse und dem neuen Passwort an.</p><a class="b" href="/">Zur Bauabnahme</a>'}
+  catch(err){x.textContent=err.status===0?'Server nicht erreichbar.':'Der Link ist abgelaufen oder wurde schon benutzt. Bitte eine neue Einladung anfordern.';f.querySelector('button').disabled=false}};
+</script></body></html>

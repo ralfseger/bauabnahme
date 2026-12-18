@@ -1,0 +1,61 @@
+/* Bauabnahme – Anbindung an PocketBase (ersetzt den Claude-Speicher) */
+(()=>{
+const pb=new PocketBase(location.origin);pb.autoCancellation(false);window.__pb=pb;
+window.__mockBlob=id=>'/blob/'+encodeURIComponent(id);
+const ROOT=/^data\/users\/[^/]+\/app/;const norm=p=>p.replace(ROOT,'shared');
+const gid=()=>{const a='abcdefghijklmnopqrstuvwxyz0123456789';let s='';for(const x of crypto.getRandomValues(new Uint8Array(15)))s+=a[x%36];return s};
+const clone=v=>JSON.parse(JSON.stringify(v??{}));
+const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const merge=(a,b)=>{for(const k in b){if(isObj(b[k])&&isObj(a[k]))merge(a[k],b[k]);else a[k]=b[k]}return a};
+const D=()=>pb.collection('docs');
+const byParent=p=>D().getFullList({filter:pb.filter('parent = {:p}',{p}),batch:500});
+const lists=new Map();let rt=null;
+const emit=L=>L.subs.forEach(f=>{try{f()}catch(e){console.error(e)}});
+function startRT(){if(rt)return;rt=D().subscribe('*',e=>{const r=e.record,L=lists.get(r.parent);if(!L)return;if(e.action==='delete')L.map.delete(r.id);else L.map.set(r.id,r.data||{});emit(L)}).catch(e=>{rt=null;console.warn('Realtime',e)})}
+// nach Verbindungsabbruch (z. B. Handy im Standby) alles neu laden
+pb.realtime.onDisconnect=()=>{setTimeout(()=>{lists.forEach((L,p)=>byParent(p).then(rs=>{L.map=new Map(rs.map(r=>[r.id,r.data||{}]));emit(L)}).catch(()=>{}))},1500)};
+function list(p){let L=lists.get(p);if(!L){L={map:new Map(),subs:new Set()};lists.set(p,L);L.ready=byParent(p).then(rs=>rs.forEach(r=>L.map.set(r.id,r.data||{}))).catch(e=>{lists.delete(p);throw e})}startRT();return L}
+function snap(map,ord){const d=[...map.entries()].map(([id,v])=>({id,data:()=>clone(v)}));if(ord)d.sort((a,b)=>{const x=a.data()[ord],y=b.data()[ord];return x>y?1:x<y?-1:0});return {docs:d,size:d.length,metadata:{fromCache:false}}}
+const fail=e=>{const x=new Error(e&&e.message||'Serverfehler');x.code=e&&e.status===0?'offline':(e&&e.status)||'fehler';throw x};
+function col(path,ord){const p=norm(path);return {
+  doc:id=>doc(path+'/'+(id||gid())),
+  orderBy:o=>col(path,o),
+  get:async()=>{try{return snap(new Map((await byParent(p)).map(r=>[r.id,r.data||{}])),ord)}catch(e){fail(e)}},
+  onSnapshot:(cb,err)=>{const L=list(p);const f=()=>cb(snap(L.map,ord));let on=true;L.ready.then(()=>{if(on){L.subs.add(f);f()}}).catch(e=>err&&err({code:e.status||'offline'}));return()=>{on=false;L.subs.delete(f)}}}}
+function doc(path){const s=path.split('/'),id=s.pop(),p=norm(s.join('/'));
+  const local=v=>{const L=lists.get(p);if(!L)return;if(v===null)L.map.delete(id);else L.map.set(id,v);emit(L)};
+  return {id,collection:c=>col(path+'/'+c),
+  set:async v=>{const data=clone(v);local(data);try{await D().create({id,parent:p,data})}catch(e){if(e.status===400){try{await D().update(id,{data})}catch(e2){fail(e2)}}else fail(e)}},
+  update:async v=>{try{const r=await D().getOne(id);const data=merge(r.data||{},clone(v));local(data);await D().update(id,{data})}catch(e){fail(e)}},
+  delete:async()=>{local(null);try{await D().delete(id)}catch(e){if(e.status!==404)fail(e)}},
+  get:async()=>{try{const r=await D().getOne(id);return {exists:true,data:()=>clone(r.data)}}catch(e){return {exists:false,data:()=>undefined}}}}}
+const mobile=/iPhone|iPad|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent));
+const ns={
+  db:{doc,collection:col},
+  user:{id:async()=>pb.authStore.record&&pb.authStore.record.id},
+  assets:{upload:async b=>{const ext=((b.type||'').split('/')[1]||'bin').replace('jpeg','jpg');const fd=new FormData();fd.append('file',b,'datei.'+ext);try{return {id:(await pb.collection('assets').create(fd)).id}}catch(e){fail(e)}},
+          delete:async id=>{try{await pb.collection('assets').delete(id)}catch(e){}}},
+  downloads:{save:async({filename,data})=>{const f=new File([data],filename,{type:data.type||'application/octet-stream'});
+    if(mobile&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return {status:'saved'}}catch(e){if(e.name==='AbortError')return {status:'cancelled'}}}
+    const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return {status:'saved'}}},
+  dictation:null
+};
+/* ---- Anmeldung ---- */
+let ready;const authed=new Promise(r=>ready=r);
+const css=`#login{position:fixed;inset:0;z-index:100;background:#1f2328;display:grid;place-items:center;padding:20px}
+#login form{background:#fff;color:#16181b;border-radius:16px;padding:24px;width:min(380px,100%);display:grid;gap:12px;border-top:6px solid #ffd400}
+#login h1{margin:0;font-size:22px}#login p{margin:0;color:#62676d;font-size:14px}
+#login input{min-height:46px;border:1px solid #dcddd9;border-radius:10px;padding:8px 12px;font-size:16px;width:100%;box-sizing:border-box}
+#login button{min-height:46px;border:0;border-radius:10px;background:#ffd400;color:#1f2328;font-weight:700;font-size:16px}
+#login .err{color:#c62828;font-weight:600;min-height:1em}`;
+function showLogin(msg){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><h1>Bauabnahme</h1><p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;
+  document.body.appendChild(d);if(msg)d.querySelector('#lgX').textContent=msg;
+  d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=d.querySelector('button');b.disabled=true;d.querySelector('#lgX').textContent='';
+    try{await pb.collection('users').authWithPassword(d.querySelector('#lgE').value.trim(),d.querySelector('#lgP').value);d.remove();ready()}
+    catch(e){d.querySelector('#lgX').textContent=e.status===0?'Server nicht erreichbar.':'E-Mail oder Passwort falsch.';b.disabled=false}}}
+window.__logout=()=>{pb.authStore.clear();location.reload()};
+const start=()=>{if(pb.authStore.isValid)pb.collection('users').authRefresh().then(()=>ready()).catch(e=>{if(e.status===0){ready()}else{pb.authStore.clear();showLogin()}});else showLogin()};
+document.readyState==='loading'?document.addEventListener('DOMContentLoaded',start):start();
+window.claude={use:n=>authed.then(()=>ns[n]??null)};
+})();

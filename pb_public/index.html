@@ -694,11 +694,11 @@ async function userForm(u){
 function genPw(){const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(const x of crypto.getRandomValues(new Uint8Array(12)))s+=a[x%a.length];return s}
 
 /* ---------- import (aus Claude-Version) ---------- */
-function pickImport(){const i=document.createElement('input');i.type='file';i.onchange=()=>i.files[0]&&importAll(i.files[0]);i.click()}
+function pickImport(){let i=$('#fImp');if(!i){i=document.createElement('input');i.type='file';i.id='fImp';i.hidden=true;document.body.appendChild(i)}i.value='';i.onchange=()=>{const f=i.files&&i.files[0];if(!f){toast('Keine Datei ausgewählt');return}toast(`Datei wird gelesen (${(f.size/1048576).toFixed(1)} MB) …`,60000);setTimeout(()=>importAll(f).catch(e=>toast('Import fehlgeschlagen: '+(e.message||e),8000)),50)};i.click()}
 function b64Blob(b64,type){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})}
 async function importAll(file){
-  let X;try{X=JSON.parse(await file.text())}catch(e){toast('Die Datei ist kein gültiger Export.');return}
-  if(!X||X.format!=='bauabnahme-export'||!Array.isArray(X.projects)){toast('Die Datei ist kein Bauabnahme-Export.');return}
+  let X;try{X=JSON.parse(await file.text())}catch(e){toast(file.size?'Die Datei ist kein gültiger Export (kein JSON).':'Die Datei ist leer – bitte den Export wiederholen.',8000);return}
+  if(!X||X.format!=='bauabnahme-export'||!Array.isArray(X.projects)){toast('Die Datei ist kein Bauabnahme-Export.',8000);return}
   const done=new Set(S.projects.map(p=>p.importedFrom).filter(Boolean));const todo=X.projects.filter(p=>!done.has(p.id));
   const nD=todo.reduce((n,p)=>n+(p.defects||[]).length,0);
   if(!todo.length&&!(X.templates||[]).length){toast('Alle Projekte dieser Datei wurden schon importiert.',5000);return}

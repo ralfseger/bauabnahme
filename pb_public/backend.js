@@ -41,7 +41,7 @@ const ns={
   dictation:null
 };
 /* ---- Anmeldung ---- */
-let ready;const authed=new Promise(r=>ready=r);
+let ready0;const authed=new Promise(r=>ready0=r);const ready=()=>{window.__me=pb.authStore.record;ready0()};
 const css=`#login{position:fixed;inset:0;z-index:100;background:#1f2328;display:grid;place-items:center;padding:20px}
 #login form{background:#fff;color:#16181b;border-radius:16px;padding:24px;width:min(380px,100%);display:grid;gap:12px;border-top:6px solid #ffd400}
 #login h1{margin:0;font-size:22px}#login p{margin:0;color:#62676d;font-size:14px}

@@ -23,9 +23,19 @@ Das Skript
 
 Während des Laufs fragt es nach der Admin-E-Mail und zeigt einen Tailscale-Anmeldelink. Am Ende stehen App-Adresse und Admin-Passwort auf dem Bildschirm.
 
-## Nutzer anlegen
+## Nutzer und Rollen
 
-`https://<app-adresse>/_/` → Sammlung **users** → **New record** → E-Mail und Passwort eintragen. Eine Selbstregistrierung gibt es nicht.
+Nutzer legt der Admin direkt in der App an: Startseite → **Nutzer** → **+ Nutzer**. Eine Selbstregistrierung gibt es nicht.
+
+| Rolle | Sieht | Darf |
+|---|---|---|
+| Admin | alles | alles, inkl. Projekte und Nutzer verwalten |
+| Mitarbeiter | freigegebene Projekte komplett (oder „alle Projekte“) | Pläne, Mängel, Protokoll bearbeiten; keine Projekte anlegen/löschen |
+| Nachunternehmer | nur Mängel seiner Firma in freigegebenen Projekten | Status „In Bearbeitung/Erledigt“, Fotos, Rückmeldung |
+
+Die Firma des Nachunternehmers muss genau so geschrieben sein wie im Feld „Verantwortliche Firma“ der Mängel. Die Rechte prüft der Server (`pb_migrations/…_roles.js`, `pb_hooks/rights.pb.js`), nicht nur die App.
+
+Die PocketBase-Verwaltung unter `/_/` ist nur noch für Sonderfälle nötig (Mail-Einstellungen, Sicherungen).
 
 ## Updates
 

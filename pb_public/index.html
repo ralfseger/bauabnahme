@@ -142,6 +142,10 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .ti b{display:block}.ti small{color:var(--mut);display:block;margin-top:2px}
 .own{font-size:11px;font-weight:700;background:var(--y);color:var(--yi);border-radius:6px;padding:1px 6px;margin-left:6px}
 .due{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.due span{flex:1;min-width:200px}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;background:var(--line);margin-left:6px}.pill.warn{background:var(--s-offen);color:#fff}
+.f input:disabled,.f select:disabled,.f textarea:disabled{opacity:.55;background:transparent}
+.seg button:disabled{opacity:.4}
+.f label.ck,.ck{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}.ck input{width:22px;height:22px}
 .dg h3{margin:16px 0 6px;font-size:15px}
 .dr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;margin-bottom:6px}
 .dr small{color:var(--mut);display:block}
@@ -208,6 +212,8 @@ const JSPDF='lib/jspdf.umd.min.js';
 const PDFJS='lib/pdf.min.js';
 const PDFW='lib/pdf.worker.min.js';
 const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',st:'',gw:'',fi:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0};
+const ME=()=>window.__me||{role:'admin'};const ROLE=()=>ME().role||'';const isAdmin=()=>ROLE()==='admin';const isNU=()=>ROLE()==='nachunternehmer';
+const RL={admin:'Admin',mitarbeiter:'Mitarbeiter',nachunternehmer:'Nachunternehmer'};
 const proj=()=>S.projects.find(p=>p.id===S.pid);
 const pRef=()=>S.colP.doc(S.pid);
 const colD=()=>pRef().collection('defects');
@@ -253,11 +259,13 @@ function barHtml(c){const t=c.total||0;if(!t)return '<div class="bar"></div>';re
 function legHtml(c){return `<div class="leg">${ST.map(([k,l])=>`<span><i class="dot s-${k}"></i>${l} <b>${c[k]||0}</b></span>`).join('')}${c.late?`<span class="late">${c.late} überfällig</span>`:''}</div>`}
 const flagArt=`<svg viewBox="0 0 320 170" aria-hidden="true"><rect x="10" y="20" width="300" height="140" rx="6" fill="#fff" stroke="#c9cbc6" stroke-width="2"/><path d="M30 40h120v60H30zM150 40h140v100H150zM30 100h120v40H30z" fill="none" stroke="#1f2328" stroke-width="4"/><path d="M95 100v-18M215 40v30" stroke="#1f2328" stroke-width="3"/><g transform="translate(88 70)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#e5484d" stroke="#fff" stroke-width="3"/></g><g transform="translate(240 112)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#f08c00" stroke="#fff" stroke-width="3"/></g><g transform="translate(70 128)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#1f9d63" stroke="#fff" stroke-width="3"/></g></svg>`;
 function renderHome(){
-  setHeader('Bauabnahme',S.projects.length?`${S.projects.length} Projekt${S.projects.length>1?'e':''}`:'Projekte',false,'<button class="btn ghost" id="lo" aria-label="Abmelden">Abmelden</button><button class="btn ghost" id="dueBtn">Fristen</button><button class="btn y" id="newProj">+ Projekt</button>');
-  $('#lo').onclick=async()=>{if(await ask('Abmelden?','Abmelden'))window.__logout()};
-  $('#newProj').onclick=()=>projForm();$('#dueBtn').onclick=openDue;
-  if(!S.projects.length){app.innerHTML=`<div class="empty">${flagArt}<h2>Noch kein Projekt</h2><p>Lege ein Bauvorhaben an, lade Pläne hoch und setze Mängel direkt auf den Grundriss.</p><button class="btn y" id="np2">+ Erstes Projekt anlegen</button></div>`;$('#np2').onclick=()=>projForm();return}
-  app.innerHTML=`<div id="dueBox"></div><div class="grid">${S.projects.map(p=>{const c=p.counts||{total:0};const ab=p.abn||{};return `<button class="pc" data-p="${esc(p.id)}"><h3>${esc(p.name||'Ohne Namen')}</h3><div class="ad">${esc(p.adresse||'')}${ab.datum?` · ${esc(ab.art||'Abnahme')} am ${esc(fmtD(ab.datum))}`:''}</div>${barHtml(c)}${c.total?legHtml(c):'<div class="leg">Noch keine Einträge</div>'}</button>`}).join('')}</div>`;
+  setHeader('Bauabnahme',S.projects.length?`${S.projects.length} Projekt${S.projects.length>1?'e':''}`:'Projekte',false,(window.__logout?'<button class="btn ghost" id="lo" aria-label="Abmelden" title="Abmelden">⏻</button>':'')+(isAdmin()&&window.__pb?'<button class="btn ghost" id="usrBtn">Nutzer</button>':'')+'<button class="btn ghost" id="dueBtn">Fristen</button>'+(isAdmin()?'<button class="btn y" id="newProj">+ Projekt</button>':''));
+  if($('#lo'))$('#lo').onclick=async()=>{if(await ask(`Abmelden${ME().email?' ('+ME().email+')':''}?`,'Abmelden'))window.__logout()};
+  if($('#usrBtn'))$('#usrBtn').onclick=openUsers;
+  if($('#newProj'))$('#newProj').onclick=()=>projForm();$('#dueBtn').onclick=openDue;
+  if(!ROLE()){app.innerHTML='<div class="empty"><h2>Zugang noch nicht freigeschaltet</h2><p>Bitte den Administrator, dir eine Rolle und Projekte zuzuweisen.</p></div>';return}
+  if(!S.projects.length){if(!isAdmin()){app.innerHTML=`<div class="empty">${flagArt}<h2>Noch keine Projekte</h2><p>Dir wurde noch kein Projekt freigegeben.</p></div>`;return}app.innerHTML=`<div class="empty">${flagArt}<h2>Noch kein Projekt</h2><p>Lege ein Bauvorhaben an, lade Pläne hoch und setze Mängel direkt auf den Grundriss.</p><button class="btn y" id="np2">+ Erstes Projekt anlegen</button></div>`;$('#np2').onclick=()=>projForm();return}
+  app.innerHTML=`<div id="dueBox"></div><div class="grid">${S.projects.map(p=>{const c=p.counts||{total:0};const ab=p.abn||{};return `<button class="pc" data-p="${esc(p.id)}"><h3>${esc(p.name||'Ohne Namen')}</h3><div class="ad">${esc(p.adresse||'')}${ab.datum?` · ${esc(ab.art||'Abnahme')} am ${esc(fmtD(ab.datum))}`:''}</div>${isNU()?'<div class="leg">Deine Mängel öffnen</div>':barHtml(c)+(c.total?legHtml(c):'<div class="leg">Noch keine Einträge</div>')}</button>`}).join('')}</div>`;
   app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>openProject(b.dataset.p));
   renderDueBox();if(Date.now()-S.dueAt>20000)loadDue().then(renderDueBox).catch(()=>{});
 }
@@ -286,12 +294,13 @@ function openProject(id){
 function closeSubs(){S.un.forEach(u=>{try{u()}catch(e){}});S.un=[]}
 function closeProject(){closeSubs();S.pid=null;S.placing=null;render();window.scrollTo(0,0)}
 function refreshCounts(){const t=$('#tabN');if(t)t.textContent=S.defects.length}
-let cntT;function syncCounts(){clearTimeout(cntT);cntT=setTimeout(()=>{const p=proj();if(!p)return;const c=counts(S.defects);const o=p.counts||{};if(['offen','arbeit','erledigt','abgenommen','total','late'].some(k=>(o[k]||0)!==(c[k]||0)))pRef().update({counts:c}).catch(()=>{})},1500)}
+let cntT;function syncCounts(){if(isNU())return;clearTimeout(cntT);cntT=setTimeout(()=>{const p=proj();if(!p)return;const c=counts(S.defects);const o=p.counts||{};if(['offen','arbeit','erledigt','abgenommen','total','late'].some(k=>(o[k]||0)!==(c[k]||0)))pRef().update({counts:c}).catch(()=>{})},1500)}
 function renderProject(){
   const p=proj();if(!p){app.innerHTML='<p class="hint">Wird geladen …</p>';return}
-  setHeader(p.name||'Projekt',[p.adresse,p.nr].filter(Boolean).join(' · '),true,'<button class="btn ghost" id="editProj">Projekt</button>');
-  $('#editProj').onclick=()=>projForm(proj());
-  app.innerHTML=`<nav class="tabs" role="tablist">${[['plans','Pläne'],['list','Mängel <span id="tabN">'+S.defects.length+'</span>'],['report','Protokoll']].map(([k,l])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav><section id="tb"></section>`;
+  setHeader(p.name||'Projekt',[p.adresse,p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');
+  if($('#editProj'))$('#editProj').onclick=()=>projForm(proj());
+  if(isNU()&&S.tab==='report')S.tab='plans';
+  app.innerHTML=`<nav class="tabs" role="tablist">${[['plans','Pläne'],['list','Mängel <span id="tabN">'+S.defects.length+'</span>'],['report','Protokoll']].filter(([k])=>!(isNU()&&k==='report')).map(([k,l])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav><section id="tb"></section>`;
   app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.placing=null;app.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));renderTab()});
   renderTab();
 }
@@ -301,16 +310,17 @@ function renderTab(){const tb=$('#tb');if(!tb)return;({plans:renderPlans,list:re
 function curPlan(){let pl=S.plans.find(x=>x.id===S.planId);if(!pl&&S.plans.length){pl=S.plans[0];S.planId=pl.id}return pl}
 function renderPlans(tb){
   const pl=curPlan();
+  if(!pl&&isNU()){tb.innerHTML=`<div class="empty"><h2>Kein Plan vorhanden</h2><p>Deine Mängel findest du im Reiter „Mängel“.</p></div>`;return}
   if(!pl){tb.innerHTML=`<div class="empty">${flagArt}<h2>Plan hochladen</h2><p>PDF (alle Seiten werden übernommen) oder Foto/Bild eines Grundrisses.</p><button class="btn y" id="addPlan">+ Plan hochladen</button></div>`;$('#addPlan').onclick=pickPlan;return}
-  tb.innerHTML=`<div class="chips scroll">${S.plans.map(x=>`<button class="chip ${x.id===pl.id?'on':''}" data-pl="${esc(x.id)}">${esc(x.name)} <small>(${S.defects.filter(d=>d.planId===x.id).length})</small></button>`).join('')}<button class="chip add" id="addPlan">+ Plan</button></div>
-  <div class="ptools"><button class="btn z" id="zOut" aria-label="Verkleinern">−</button><span class="zl" id="zl">${Math.round(S.zoom*100)}%</span><button class="btn z" id="zIn" aria-label="Vergrößern">+</button><button class="btn" id="plMenu">Plan …</button><span class="sp"></span><button class="btn y ${S.placing?'on':''}" id="place">${S.placing?'Auf Plan tippen … (Abbrechen)':'+ Mangel setzen'}</button></div>
+  tb.innerHTML=`<div class="chips scroll">${S.plans.map(x=>`<button class="chip ${x.id===pl.id?'on':''}" data-pl="${esc(x.id)}">${esc(x.name)} <small>(${S.defects.filter(d=>d.planId===x.id).length})</small></button>`).join('')}${isNU()?'':'<button class="chip add" id="addPlan">+ Plan</button>'}</div>
+  <div class="ptools"><button class="btn z" id="zOut" aria-label="Verkleinern">−</button><span class="zl" id="zl">${Math.round(S.zoom*100)}%</span><button class="btn z" id="zIn" aria-label="Vergrößern">+</button>${isNU()?'':'<button class="btn" id="plMenu">Plan …</button>'}<span class="sp"></span>${isNU()?'':`<button class="btn y ${S.placing?'on':''}" id="place">${S.placing?'Auf Plan tippen … (Abbrechen)':'+ Mangel setzen'}</button>`}</div>
   <div class="pview ${S.placing?'placing':''}" id="pv"><div class="pin-layer" id="pl" style="width:${S.zoom*100}%"><img id="pimg" src="${esc(blobUrl(pl.assetId))}" alt="${esc(pl.name)}" draggable="false"></div></div>
-  <p class="hint">Tippe auf „+ Mangel setzen“ und dann auf die Stelle im Plan. Pins antippen zum Bearbeiten.</p>`;
+  <p class="hint">${isNU()?'Pins antippen, um deine Mängel zu öffnen.':'Tippe auf „+ Mangel setzen“ und dann auf die Stelle im Plan. Pins antippen zum Bearbeiten.'}</p>`;
   tb.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{S.planId=b.dataset.pl;S.zoom=1;renderPlans(tb)});
-  $('#addPlan').onclick=pickPlan;
+  if($('#addPlan'))$('#addPlan').onclick=pickPlan;
   $('#zIn').onclick=()=>zoom(1.5);$('#zOut').onclick=()=>zoom(1/1.5);
-  $('#place').onclick=()=>setPlacing(S.placing?null:{});
-  $('#plMenu').onclick=()=>planMenu(pl);
+  if($('#place'))$('#place').onclick=()=>setPlacing(S.placing?null:{});
+  if($('#plMenu'))$('#plMenu').onclick=()=>planMenu(pl);
   $('#pl').addEventListener('click',onPlanClick);
   renderPins();
 }
@@ -382,22 +392,24 @@ function openDefect(id,init){
   <div class="two"><div class="f"><label for="dY">Art</label><select id="dY" data-k="typ">${TYP.map(t=>`<option ${E.typ===t?'selected':''}>${t}</option>`).join('')}</select></div>
   <div class="f"><label for="dP">Priorität</label><select id="dP" data-k="prio">${PRIO.map(t=>`<option ${E.prio===t?'selected':''}>${t}</option>`).join('')}</select></div></div>
   <div class="f"><label for="dD">Frist zur Beseitigung</label><input id="dD" type="date" data-k="frist" value="${esc(E.frist)}"><div class="quick">${[7,14,28].map(n=>`<button class="mini" data-fr="${n}">+${n} Tage</button>`).join('')}<button class="mini" data-fr="0">keine Frist</button></div></div>
+  <div class="f"><label for="dR">Rückmeldung Nachunternehmer</label><textarea id="dR" data-k="rueckmeldung" placeholder="${isNU()?'z. B. erledigt am …, Material bestellt, Rückfrage …':'Wird vom Nachunternehmer ausgefüllt'}">${esc(E.rueckmeldung||'')}</textarea></div>
   <div class="loc"><span class="hint" style="flex:1">${pl?`Verortet auf <b>${esc(pl.name)}</b>`:'Nicht auf einem Plan verortet'}</span>${pl?'<button class="btn" id="dShow">Auf Plan zeigen</button>':''}${S.plans.length?`<button class="btn" id="dMove">${pl?'Position ändern':'Auf Plan setzen'}</button>`:''}</div>
   </div><div class="foot"><button class="btn red" id="dDel">Mangel löschen</button><button class="btn" id="dSaveTpl">Als Vorlage speichern</button></div>`);
   const sh=$('#sheet');
+  if(isNU()){sh.querySelectorAll('[data-k]').forEach(el=>{if(el.dataset.k!=='rueckmeldung')el.disabled=true});['#dTpl','#dDel','#dSaveTpl','#dMove'].forEach(q=>{const x=sh.querySelector(q);if(x)x.remove()});sh.querySelectorAll('[data-mic],[data-fr]').forEach(x=>x.remove());sh.querySelectorAll('#dSt [data-s]').forEach(b=>{if(b.dataset.s==='offen'||b.dataset.s==='abgenommen')b.disabled=true});if(E.status==='abgenommen')sh.querySelectorAll('#dSt [data-s]').forEach(b=>b.disabled=true);$('#dR').placeholder='z. B. erledigt am …, Material bestellt, Rückfrage …'}
   const close=async()=>{await flushDefect(id);closeSheet();if(E._new&&!E.titel&&!E.beschreibung&&!E.photos.length){await chains[id];colD().doc(id).delete().catch(()=>{});toast('Leerer Eintrag verworfen');syncCounts()}};
   S.sheetClose=close;$('#dOk').onclick=close;
-  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;saveDefect(id,{[el.dataset.k]:el.value})})});
+  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;saveDefect(id,el.dataset.k==='rueckmeldung'?{rueckmeldung:el.value,rueckmeldungAt:Date.now()}:{[el.dataset.k]:el.value})})});
   const setF=(k,v)=>{E[k]=v;const el=sh.querySelector(`[data-k="${k}"]`);if(el)el.value=v;saveDefect(id,{[k]:v})};
   sh.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{const n=+b.dataset.fr;setF('frist',n?addDays(n):'');toast(n?`Frist: ${fmtD(E.frist)}`:'Frist entfernt',1500)});
   sh.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>micToggle(b,$('#'+b.dataset.mic)));
-  $('#dTpl').onclick=()=>pickTpl(E.gewerk,t=>{setF('titel',t.titel);setF('beschreibung',E.beschreibung&&E.beschreibung.trim()&&E.beschreibung!==t.beschreibung?E.beschreibung.trim()+'\n'+t.beschreibung:t.beschreibung);if(t.gewerk&&!E.gewerk){setF('gewerk',t.gewerk);S.lastGw=t.gewerk}if(t.typ)setF('typ',t.typ);if(!E.frist)setF('frist',addDays(FRIST_STD));toast(`Vorlage übernommen${E.frist?' · Frist '+fmtD(E.frist):''}`)});
-  $('#dSaveTpl').onclick=async()=>{if(!E.titel.trim()){toast('Bitte zuerst eine Kurzbezeichnung eingeben');return}if(!S.colT){toast('Speichern nicht möglich');return}try{await S.colT.doc().set({titel:E.titel.trim(),beschreibung:(E.beschreibung||'').trim(),gewerk:E.gewerk||'',typ:E.typ||'Mangel',created:Date.now()});toast('Als eigene Vorlage gespeichert')}catch(e){toast(errMsg(e))}};
-  $('#dSt').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;E.status=b.dataset.s;$('#dSt').querySelectorAll('button').forEach(x=>x.className=x===b?'on s-'+x.dataset.s:'');saveDefect(id,{status:E.status,statusAt:Date.now()},true)};
+  if($('#dTpl'))$('#dTpl').onclick=()=>pickTpl(E.gewerk,t=>{setF('titel',t.titel);setF('beschreibung',E.beschreibung&&E.beschreibung.trim()&&E.beschreibung!==t.beschreibung?E.beschreibung.trim()+'\n'+t.beschreibung:t.beschreibung);if(t.gewerk&&!E.gewerk){setF('gewerk',t.gewerk);S.lastGw=t.gewerk}if(t.typ)setF('typ',t.typ);if(!E.frist)setF('frist',addDays(FRIST_STD));toast(`Vorlage übernommen${E.frist?' · Frist '+fmtD(E.frist):''}`)});
+  if($('#dSaveTpl'))$('#dSaveTpl').onclick=async()=>{if(!E.titel.trim()){toast('Bitte zuerst eine Kurzbezeichnung eingeben');return}if(!S.colT){toast('Speichern nicht möglich');return}try{await S.colT.doc().set({titel:E.titel.trim(),beschreibung:(E.beschreibung||'').trim(),gewerk:E.gewerk||'',typ:E.typ||'Mangel',created:Date.now()});toast('Als eigene Vorlage gespeichert')}catch(e){toast(errMsg(e))}};
+  $('#dSt').onclick=e=>{const b=e.target.closest('[data-s]');if(!b||b.disabled)return;E.status=b.dataset.s;$('#dSt').querySelectorAll('button').forEach(x=>x.className=x===b?'on s-'+x.dataset.s:'');saveDefect(id,{status:E.status,statusAt:Date.now()},true)};
   if($('#dShow'))$('#dShow').onclick=async()=>{await close();S.tab='plans';S.planId=E.planId;renderProject();setTimeout(()=>{const p=document.querySelector(`.pin[data-d="${CSS.escape(id)}"]`);if(p){p.classList.add('sel');p.scrollIntoView({block:'center',inline:'center'})}},250)};
   if($('#dMove'))$('#dMove').onclick=async()=>{await flushDefect(id);closeSheet();S.tab='plans';if(E.planId)S.planId=E.planId;renderProject();setPlacing({id})};
-  $('#dDel').onclick=async()=>{if(!await ask(`Mangel #${E.nr} mit Fotos löschen?`,'Löschen',true))return;clearTimeout(tmr[id]);delete pend[id];await chains[id];E.photos.forEach(dropAsset);colD().doc(id).delete().then(syncCounts).catch(e=>toast(errMsg(e)));closeSheet()};
-  const renderPh=()=>{const box=$('#dPh');if(!box)return;box.innerHTML=E.photos.map((p,i)=>`<div class="ph"><img src="${esc(blobUrl(p))}" alt="Foto ${i+1}" loading="lazy"><button class="open" data-o="${i}" aria-label="Foto ${i+1} markieren"></button><button class="x" data-x="${i}" aria-label="Foto entfernen">✕</button></div>`).join('')+`<button class="ph add" id="phAdd">+ Foto</button>`;
+  if($('#dDel'))$('#dDel').onclick=async()=>{if(!await ask(`Mangel #${E.nr} mit Fotos löschen?`,'Löschen',true))return;clearTimeout(tmr[id]);delete pend[id];await chains[id];E.photos.forEach(dropAsset);colD().doc(id).delete().then(syncCounts).catch(e=>toast(errMsg(e)));closeSheet()};
+  const renderPh=()=>{const box=$('#dPh');if(!box)return;box.innerHTML=E.photos.map((p,i)=>`<div class="ph"><img src="${esc(blobUrl(p))}" alt="Foto ${i+1}" loading="lazy"><button class="open" data-o="${i}" aria-label="Foto ${i+1} markieren"></button>${isNU()?'':`<button class="x" data-x="${i}" aria-label="Foto entfernen">✕</button>`}</div>`).join('')+`<button class="ph add" id="phAdd">+ Foto</button>`;
     $('#phAdd').onclick=()=>{const i=$('#fPhoto');i.value='';i.onchange=async()=>{const fs=[...i.files];for(let k=0;k<fs.length;k++){try{toast(`Foto ${k+1} von ${fs.length} wird hochgeladen …`,60000);const bm=await fileToBitmap(fs[k]);const r=await downscale(bm,1800,.82);const aid=await upload(r.blob);E.photos=[...E.photos,aid];saveDefect(id,{photos:E.photos},true);renderPh()}catch(e){toast('Foto fehlgeschlagen: '+(e.message||e.code||e),5000)}}toast('Gespeichert',1200)};i.click()};
     box.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const k=+b.dataset.x;if(!await ask('Foto entfernen?','Entfernen',true))return;const old=E.photos[k];E.photos=E.photos.filter((_,j)=>j!==k);saveDefect(id,{photos:E.photos},true);dropAsset(old);renderPh()});
     box.querySelectorAll('[data-o]').forEach(b=>b.onclick=async()=>{const k=+b.dataset.o;const old=E.photos[k];const blob=await annotate(old);if(!blob)return;try{toast('Markierung wird gespeichert …',60000);const aid=await upload(blob);E.photos=E.photos.map((p,j)=>j===k?aid:p);saveDefect(id,{photos:E.photos},true);dropAsset(old);renderPh();toast('Markierung gespeichert')}catch(e){toast(errMsg(e))}});
@@ -418,13 +430,13 @@ function renderList(tb){
   $('#fst').value=S.f.st;$('#fgw').value=S.f.gw;$('#ffi').value=S.f.fi;
   $('#fq').oninput=e=>{S.f.q=e.target.value;renderRows()};
   [['fst','st'],['fgw','gw'],['ffi','fi']].forEach(([i,k])=>$('#'+i).onchange=e=>{S.f[k]=e.target.value;renderRows()});
-  $('#noPlan').onclick=()=>newDefect({});
+  if(isNU())$('#noPlan').remove();else $('#noPlan').onclick=()=>newDefect({});
   $('#icsP').onclick=()=>{const p=proj();saveIcs(S.defects.filter(isDue).map(d=>({...d,pname:p.name})),'Fristen-'+(p.name||'Projekt'))};
   renderRows();
 }
 function renderRows(){const box=$('#rows');if(!box)return;const L=filtered();$('#lc').textContent=`${L.length} von ${S.defects.length} Einträgen`;
   if(!S.defects.length){box.innerHTML='<div class="empty"><h2>Noch keine Mängel</h2><p>Setze Mängel im Reiter „Pläne“ direkt auf den Grundriss oder lege sie hier ohne Plan an.</p></div>';return}
-  box.innerHTML=L.map(d=>{const pl=S.plans.find(p=>p.id===d.planId);return `<button class="row" data-d="${esc(d.id)}"><span class="nr">${esc(d.nr)}</span>${d.photos&&d.photos[0]?`<img class="th" src="${esc(blobUrl(d.photos[0]))}" alt="" loading="lazy">`:'<span class="th none">kein Foto</span>'}<span><h4>${esc(d.titel||'(ohne Bezeichnung)')}</h4><div class="m">${esc([d.gewerk,d.firma,pl&&pl.name].filter(Boolean).join(' · ')||d.typ)}${d.frist?` · <span class="${isLate(d)?'late':''}">Frist ${esc(fmtD(d.frist))}</span>`:''}</div></span><span class="tag s-${esc(d.status)}">${esc(STL[d.status]||d.status)}</span></button>`}).join('')||'<p class="hint">Keine Treffer für diesen Filter.</p>';
+  box.innerHTML=L.map(d=>{const pl=S.plans.find(p=>p.id===d.planId);return `<button class="row" data-d="${esc(d.id)}"><span class="nr">${esc(d.nr)}</span>${d.photos&&d.photos[0]?`<img class="th" src="${esc(blobUrl(d.photos[0]))}" alt="" loading="lazy">`:'<span class="th none">kein Foto</span>'}<span><h4>${esc(d.titel||'(ohne Bezeichnung)')}</h4><div class="m">${esc([d.gewerk,d.firma,pl&&pl.name].filter(Boolean).join(' · ')||d.typ)}${d.frist?` · <span class="${isLate(d)?'late':''}">Frist ${esc(fmtD(d.frist))}</span>`:''}${d.rueckmeldung?' · 💬 Rückmeldung':''}</div></span><span class="tag s-${esc(d.status)}">${esc(STL[d.status]||d.status)}</span></button>`}).join('')||'<p class="hint">Keine Treffer für diesen Filter.</p>';
   box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>openDefect(b.dataset.d))}
 
 /* ---------- report ---------- */
@@ -512,7 +524,7 @@ async function makeReport(){
       const pl=S.plans.find(x=>x.id===d.planId);const imgs=[];
       if(o.loc&&pl&&pcs[pl.id]&&d.x!=null)imgs.push({...cropAround(pcs[pl.id],d),cap:'Lage im Plan'});
       if(o.photos)for(const ph of (d.photos||[]).slice(0,7)){try{imgs.push({...(await bmToJpeg(await getImg(ph),1000)),cap:''})}catch(e){}}
-      font(10,0);const desc=d.beschreibung?doc.splitTextToSize(d.beschreibung,W-2*M-8):[];
+      font(10,0);const dtx=[d.beschreibung,d.rueckmeldung&&('Rückmeldung NU: '+d.rueckmeldung)].filter(Boolean).join('\n');const desc=dtx?doc.splitTextToSize(dtx,W-2*M-8):[];
       const meta=[d.typ,'Prio: '+(d.prio||'–'),d.gewerk&&'Gewerk: '+d.gewerk,d.firma&&'Firma: '+d.firma,d.frist&&'Frist: '+fmtD(d.frist)+(isLate(d)?' (überschritten)':''),pl&&'Plan: '+pl.name].filter(Boolean).join('   ·   ');
       font(8.5,0);const ml=doc.splitTextToSize(meta,W-2*M-8);
       const rows=Math.ceil(imgs.length/4);const hh=8+ml.length*4+desc.length*4.6+rows*(ch+3)+5;need(Math.min(hh,H-40));
@@ -631,6 +643,47 @@ async function saveIcs(L,name){
   try{const r=await S.downloads.save({filename:fname,data:new Blob([ics],{type:'text/calendar'})});if(r&&r.status==='saved')toast(`${L.length} Fristen exportiert – Datei öffnen, um sie in den Kalender zu übernehmen`,6000)}catch(e){if(e.code==='host_unavailable')toast('Datei konnte nicht gespeichert werden.',6000);else toast(errMsg(e))}
 }
 
+/* ---------- users (admin) ---------- */
+async function openUsers(){
+  const pb=window.__pb;if(!pb)return;
+  openSheet(`<div class="sh"><h2>Nutzer</h2><button class="btn y" id="uNew">+ Nutzer</button><button class="btn" id="uX">Schließen</button></div><div class="sb" id="uB"><p class="hint">Wird geladen …</p></div>`);
+  S.sheetClose=closeSheet;$('#uX').onclick=closeSheet;$('#uNew').onclick=()=>userForm(null);
+  let L;try{L=await pb.collection('users').getFullList({sort:'name,email'})}catch(e){$('#uB').innerHTML='<p class="hint">Nutzer konnten nicht geladen werden.</p>';return}
+  const box=$('#uB');if(!box)return;
+  const pn=u=>{if(u.role==='admin')return 'alle Projekte (Admin)';if(u.projects==='*')return 'alle Projekte';const ids=(u.projects||'').split(/[\s,]+/).filter(Boolean);const names=ids.map(i=>(S.projects.find(p=>p.id===i)||{}).name).filter(Boolean);return names.length?names.join(', '):'keine Projekte'};
+  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: freigegebene Projekte komplett · Nachunternehmer: nur Mängel seiner Firma, darf Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span><b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}</span>`:'<span class="pill warn">keine Rolle</span>'}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
+  box.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>userForm(L.find(u=>u.id===b.dataset.u)));
+}
+async function userForm(u){
+  const pb=window.__pb,n=!u;u=u||{role:'nachunternehmer',projects:'',name:'',email:'',firma:''};
+  let firms=[];try{const ds=await pb.collection('docs').getFullList({filter:'kind="defect"',fields:'firma'});firms=[...new Set(ds.map(d=>d.firma).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'))}catch(e){}
+  const sel=new Set((u.projects||'').split(/[\s,]+/).filter(Boolean));const all=u.projects==='*';const self=u.id&&u.id===ME().id;
+  openSheet(`<div class="sh"><h2>${n?'Neuer Nutzer':'Nutzer bearbeiten'}</h2><button class="btn" id="ufX">Zurück</button></div><div class="sb">
+  <div class="two"><div class="f"><label for="uN">Name</label><input id="uN" value="${esc(u.name)}" placeholder="z. B. Müller – Malerbetrieb"></div><div class="f"><label for="uE">E-Mail *</label><input id="uE" type="email" value="${esc(u.email)}" autocomplete="off"></div></div>
+  <div class="f"><label for="uR">Rolle</label><select id="uR" ${self?'disabled':''}>${Object.entries(RL).map(([k,l])=>`<option value="${k}" ${u.role===k?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="f" id="uFw"><label for="uF">Firma (genau wie im Feld „Verantwortliche Firma“ der Mängel)</label><input id="uF" list="uFl" value="${esc(u.firma)}"><datalist id="uFl">${firms.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
+  <div class="f" id="uPw"><label>Projekte</label><label class="ck"><input type="checkbox" id="uAll" ${all?'checked':''}>Alle Projekte, auch künftige</label><div id="uPl">${S.projects.map(p=>`<label class="ck"><input type="checkbox" data-pid="${esc(p.id)}" ${sel.has(p.id)?'checked':''}>${esc(p.name||'Projekt')}</label>`).join('')||'<p class="hint">Noch keine Projekte.</p>'}</div></div>
+  <div class="f"><label for="uP">${n?'Passwort * (mind. 8 Zeichen)':'Neues Passwort (leer lassen = unverändert)'}</label><input id="uP" type="text" autocomplete="new-password" value="${n?esc(genPw()):''}"></div>
+  ${n?'<p class="hint">Das Passwort teilst du dem Nutzer am besten getrennt vom Link mit (z. B. per SMS).</p>':''}
+  </div><div class="foot">${n||self?'<span></span>':'<button class="btn red" id="ufDel">Nutzer löschen</button>'}<button class="btn y" id="ufOk">${n?'Anlegen':'Speichern'}</button></div>`);
+  S.sheetClose=closeSheet;$('#ufX').onclick=openUsers;
+  const vis=()=>{const r=$('#uR').value;$('#uFw').hidden=r!=='nachunternehmer';$('#uPw').hidden=r==='admin';$('#uPl').hidden=$('#uAll').checked};
+  $('#uR').onchange=vis;$('#uAll').onchange=vis;vis();
+  $('#ufOk').onclick=async()=>{
+    const role=$('#uR').value,email=$('#uE').value.trim(),pw=$('#uP').value,firma=$('#uF').value.trim();
+    if(!/^\S+@\S+\.\S+$/.test(email)){toast('Bitte eine gültige E-Mail eingeben');return}
+    if(role==='nachunternehmer'&&!firma){toast('Für Nachunternehmer bitte die Firma eintragen');return}
+    if((n||pw)&&pw.length<8){toast('Passwort: mindestens 8 Zeichen');return}
+    const projects=$('#uAll').checked?'*':[...document.querySelectorAll('#uPl [data-pid]')].filter(x=>x.checked).map(x=>x.dataset.pid).join(',');
+    const body={name:$('#uN').value.trim(),email,firma:role==='nachunternehmer'?firma:'',projects:role==='admin'?'':projects,verified:true};
+    if(!self)body.role=role;if(pw){body.password=pw;body.passwordConfirm=pw}
+    $('#ufOk').disabled=true;
+    try{if(n)await pb.collection('users').create({...body,emailVisibility:false});else await pb.collection('users').update(u.id,body);toast(n?'Nutzer angelegt':'Gespeichert');openUsers()}
+    catch(e){const d=e&&e.response&&e.response.data||{};toast(d.email?'Diese E-Mail ist schon vergeben oder ungültig.':'Speichern fehlgeschlagen ('+(e.message||e.status)+')',5000);$('#ufOk').disabled=false}};
+  if($('#ufDel'))$('#ufDel').onclick=async()=>{if(!await ask(`Nutzer „${u.name||u.email}“ löschen? Die erfassten Mängel bleiben erhalten.`,'Löschen',true))return;try{await pb.collection('users').delete(u.id);toast('Nutzer gelöscht');openUsers()}catch(e){toast('Löschen fehlgeschlagen')}};
+}
+function genPw(){const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(const x of crypto.getRandomValues(new Uint8Array(12)))s+=a[x%a.length];return s}
+
 /* ---------- boot ---------- */
 (async()=>{
   const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
@@ -642,7 +695,7 @@ async function saveIcs(L,name){
   S.uid=uid;S.colP=db.doc('data/users/'+uid+'/app').collection('projects');S.colT=db.doc('data/users/'+uid+'/app').collection('templates');
   S.colT.orderBy('created').onSnapshot(s=>{S.tpls=s.docs.map(d=>({id:d.id,...d.data()}))},()=>{});
   S.colP.onSnapshot(s=>{S.projects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));if(!s.metadata.fromCache||s.size){clearTimeout(lt)}const first=!S.loaded;S.loaded=true;
-    if(S.pid){const p=proj();if(!p){closeProject();return}const busy=app.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!$('#tb')||(!busy&&S.tab==='report')){renderProject()}else{setHeader(p.name||'Projekt',[p.adresse,p.nr].filter(Boolean).join(' · '),true,'<button class="btn ghost" id="editProj">Projekt</button>');$('#editProj').onclick=()=>projForm(proj())}}else render();
+    if(S.pid){const p=proj();if(!p){closeProject();return}const busy=app.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!$('#tb')||(!busy&&S.tab==='report')){renderProject()}else{setHeader(p.name||'Projekt',[p.adresse,p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');if($('#editProj'))$('#editProj').onclick=()=>projForm(proj())}}else render();
   },e=>{clearTimeout(lt);app.innerHTML='<div class="note">Projekte konnten nicht geladen werden ('+esc(e.code)+').</div>'});
 })();
 }

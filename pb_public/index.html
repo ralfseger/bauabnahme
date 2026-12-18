@@ -694,7 +694,7 @@ async function userForm(u){
 function genPw(){const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(const x of crypto.getRandomValues(new Uint8Array(12)))s+=a[x%a.length];return s}
 
 /* ---------- import (aus Claude-Version) ---------- */
-function pickImport(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>i.files[0]&&importAll(i.files[0]);i.click()}
+function pickImport(){const i=document.createElement('input');i.type='file';i.onchange=()=>i.files[0]&&importAll(i.files[0]);i.click()}
 function b64Blob(b64,type){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})}
 async function importAll(file){
   let X;try{X=JSON.parse(await file.text())}catch(e){toast('Die Datei ist kein gültiger Export.');return}

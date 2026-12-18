@@ -259,16 +259,14 @@ function barHtml(c){const t=c.total||0;if(!t)return '<div class="bar"></div>';re
 function legHtml(c){return `<div class="leg">${ST.map(([k,l])=>`<span><i class="dot s-${k}"></i>${l} <b>${c[k]||0}</b></span>`).join('')}${c.late?`<span class="late">${c.late} überfällig</span>`:''}</div>`}
 const flagArt=`<svg viewBox="0 0 320 170" aria-hidden="true"><rect x="10" y="20" width="300" height="140" rx="6" fill="#fff" stroke="#c9cbc6" stroke-width="2"/><path d="M30 40h120v60H30zM150 40h140v100H150zM30 100h120v40H30z" fill="none" stroke="#1f2328" stroke-width="4"/><path d="M95 100v-18M215 40v30" stroke="#1f2328" stroke-width="3"/><g transform="translate(88 70)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#e5484d" stroke="#fff" stroke-width="3"/></g><g transform="translate(240 112)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#f08c00" stroke="#fff" stroke-width="3"/></g><g transform="translate(70 128)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#1f9d63" stroke="#fff" stroke-width="3"/></g></svg>`;
 function renderHome(){
-  setHeader('Bauabnahme',S.projects.length?`${S.projects.length} Projekt${S.projects.length>1?'e':''}`:'Projekte',false,(window.__logout?'<button class="btn ghost" id="lo" aria-label="Abmelden" title="Abmelden">⏻</button>':'')+(isAdmin()&&window.__pb?'<button class="btn ghost" id="usrBtn">Nutzer</button>':'')+'<button class="btn ghost" id="dueBtn">Fristen</button>'+(isAdmin()?'<button class="btn y" id="newProj">+ Projekt</button>':''));
+  setHeader('Bauabnahme',S.projects.length?`${S.projects.length} Projekt${S.projects.length>1?'e':''}`:'Projekte',false,(window.__logout?'<button class="btn ghost" id="lo" aria-label="Abmelden" title="Abmelden">⏻</button>':'')+(isAdmin()&&window.__pb?'<button class="btn ghost" id="usrBtn">Verwaltung</button>':'')+'<button class="btn ghost" id="dueBtn">Fristen</button>'+(isAdmin()?'<button class="btn y" id="newProj">+ Projekt</button>':''));
   if($('#lo'))$('#lo').onclick=async()=>{if(await ask(`Abmelden${ME().email?' ('+ME().email+')':''}?`,'Abmelden'))window.__logout()};
   if($('#usrBtn'))$('#usrBtn').onclick=openUsers;
   if($('#newProj'))$('#newProj').onclick=()=>projForm();$('#dueBtn').onclick=openDue;
   if(!ROLE()){app.innerHTML='<div class="empty"><h2>Zugang noch nicht freigeschaltet</h2><p>Bitte den Administrator, dir eine Rolle und Projekte zuzuweisen.</p></div>';return}
-  if(!S.projects.length){if(!isAdmin()){app.innerHTML=`<div class="empty">${flagArt}<h2>Noch keine Projekte</h2><p>Dir wurde noch kein Projekt freigegeben.</p></div>`;return}app.innerHTML=`<div class="empty">${flagArt}<h2>Noch kein Projekt</h2><p>Lege ein Bauvorhaben an, lade Pläne hoch und setze Mängel direkt auf den Grundriss.</p><button class="btn y" id="np2">+ Erstes Projekt anlegen</button></div>`;$('#np2').onclick=()=>projForm();app.insertAdjacentHTML('beforeend','<p class="hint" style="text-align:center"><button class="btn" id="impBtn">Daten aus der Claude-Version importieren</button></p>');$('#impBtn').onclick=pickImport;return}
+  if(!S.projects.length){if(!isAdmin()){app.innerHTML=`<div class="empty">${flagArt}<h2>Noch keine Projekte</h2><p>Dir wurde noch kein Projekt freigegeben.</p></div>`;return}app.innerHTML=`<div class="empty">${flagArt}<h2>Noch kein Projekt</h2><p>Lege ein Bauvorhaben an, lade Pläne hoch und setze Mängel direkt auf den Grundriss.</p><button class="btn y" id="np2">+ Erstes Projekt anlegen</button></div>`;$('#np2').onclick=()=>projForm();return}
   app.innerHTML=`<div id="dueBox"></div><div class="grid">${S.projects.map(p=>{const c=p.counts||{total:0};const ab=p.abn||{};return `<button class="pc" data-p="${esc(p.id)}"><h3>${esc(p.name||'Ohne Namen')}</h3><div class="ad">${esc(p.adresse||'')}${ab.datum?` · ${esc(ab.art||'Abnahme')} am ${esc(fmtD(ab.datum))}`:''}</div>${isNU()?'<div class="leg">Deine Mängel öffnen</div>':barHtml(c)+(c.total?legHtml(c):'<div class="leg">Noch keine Einträge</div>')}</button>`}).join('')}</div>`;
   app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>openProject(b.dataset.p));
-  if(isAdmin()&&window.__pb)app.insertAdjacentHTML('beforeend','<p class="hint" style="margin-top:18px"><button class="btn" id="impBtn">Daten aus der Claude-Version importieren</button></p>');
-  if($('#impBtn'))$('#impBtn').onclick=pickImport;
   renderDueBox();if(Date.now()-S.dueAt>20000)loadDue().then(renderDueBox).catch(()=>{});
 }
 function projForm(p){
@@ -648,8 +646,9 @@ async function saveIcs(L,name){
 /* ---------- users (admin) ---------- */
 async function openUsers(){
   const pb=window.__pb;if(!pb)return;
-  openSheet(`<div class="sh"><h2>Nutzer</h2><button class="btn y" id="uNew">+ Nutzer</button><button class="btn" id="uX">Schließen</button></div><div class="sb" id="uB"><p class="hint">Wird geladen …</p></div>`);
-  S.sheetClose=closeSheet;$('#uX').onclick=closeSheet;$('#uNew').onclick=()=>userForm(null);
+  openSheet(`<div class="sh"><h2>Verwaltung</h2><button class="btn" id="uX">Schließen</button></div><div class="sb"><div class="loc"><h3 style="margin:0;flex:1">Nutzer</h3><button class="btn y" id="uNew">+ Nutzer</button></div><div id="uB"><p class="hint">Wird geladen …</p></div>
+  <h3 style="margin:18px 0 0">Daten</h3><div class="loc"><span class="hint" style="flex:1">Projekte aus der Claude-Version übernehmen (Datei aus „Export“). Schon importierte Projekte werden übersprungen.</span><button class="btn" id="impBtn">Import</button></div></div>`);
+  S.sheetClose=closeSheet;$('#uX').onclick=closeSheet;$('#uNew').onclick=()=>userForm(null);$('#impBtn').onclick=()=>{closeSheet();pickImport()};
   let L;try{L=await pb.collection('users').getFullList({sort:'name,email'})}catch(e){$('#uB').innerHTML='<p class="hint">Nutzer konnten nicht geladen werden.</p>';return}
   const box=$('#uB');if(!box)return;
   const pn=u=>{if(u.role==='admin')return 'alle Projekte (Admin)';if(u.projects==='*')return 'alle Projekte';const ids=(u.projects||'').split(/[\s,]+/).filter(Boolean);const names=ids.map(i=>(S.projects.find(p=>p.id===i)||{}).name).filter(Boolean);return names.length?names.join(', '):'keine Projekte'};

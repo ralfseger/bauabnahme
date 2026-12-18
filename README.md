@@ -41,7 +41,22 @@ Die PocketBase-Verwaltung unter `/_/` ist nur noch für Sonderfälle nötig (Mai
 
 Änderungen in diesem Repository landen automatisch innerhalb von 10 Minuten auf dem Server. Sofort: `pct exec <ID> -- systemctl start bauabnahme-update`.
 
-## Datensicherung
+## Datensicherung nach OneDrive
+
+1. **Am Mac** (Terminal): rclone installieren und bei Microsoft anmelden
+   ```bash
+   sudo -v ; curl https://rclone.org/install.sh | sudo bash
+   rclone authorize "onedrive"
+   ```
+   Im Browser anmelden. Im Terminal erscheint danach eine Zeile `{"access_token":…}` – diese kopieren.
+2. **In der Proxmox-Shell:** `pct enter <ID>`, dann
+   `bash /opt/bauabnahme/app/deploy/backup-setup.sh` – Token einfügen, Zielordner bestätigen, `exit`.
+
+Danach jede Nacht gegen 02:30 Uhr: Datenbank-Schnappschuss (30 Tage aufbewahrt) nach `Backups/Bauabnahme/datenbank`, alle Fotos/Pläne fortlaufend nach `Backups/Bauabnahme/dateien`. Stand siehe App → Verwaltung.
+
+**Wiederherstellen:** `systemctl stop bauabnahme`; gewünschte `data_….db.gz` entpacken nach `/opt/bauabnahme/pb_data/data.db`; `rclone copy onedrive:Backups/Bauabnahme/dateien /opt/bauabnahme/pb_data/storage` (mit `RCLONE_CONFIG=/etc/bauabnahme/rclone.conf`); `chown -R bauabnahme: /opt/bauabnahme/pb_data`; `systemctl start bauabnahme`.
+
+## Proxmox-Sicherung
 
 Alle Daten liegen im Container unter `/opt/bauabnahme/pb_data`. Den Container in die Proxmox-Sicherung aufnehmen (Rechenzentrum → Backup). PocketBase bietet zusätzlich unter `/_/` → Settings → Backups eigene Sicherungen.
 

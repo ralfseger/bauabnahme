@@ -647,7 +647,9 @@ async function saveIcs(L,name){
 async function openUsers(){
   const pb=window.__pb;if(!pb)return;
   openSheet(`<div class="sh"><h2>Verwaltung</h2><button class="btn" id="uX">Schließen</button></div><div class="sb"><div class="loc"><h3 style="margin:0;flex:1">Nutzer</h3><button class="btn y" id="uNew">+ Nutzer</button></div><div id="uB"><p class="hint">Wird geladen …</p></div>
-  <h3 style="margin:18px 0 0">Daten</h3><div class="loc"><span class="hint" style="flex:1">Projekte aus der Claude-Version übernehmen (Datei aus „Export“). Schon importierte Projekte werden übersprungen.</span><button class="btn" id="impBtn">Import</button></div></div>`);
+  <h3 style="margin:18px 0 0">Daten</h3><div class="loc"><span class="hint" style="flex:1">Projekte aus der Claude-Version übernehmen (Datei aus „Export“). Schon importierte Projekte werden übersprungen.</span><button class="btn" id="impBtn">Import</button></div><p class="hint" id="bkS">Sicherung: wird geprüft …</p></div>`);
+  window.__pb.send('/api/bauabnahme/backup',{}).then(r=>{const el=$('#bkS');if(!el)return;const t=(r.status||'').split(' '),d=t[1]?new Date(t[1]):null,when=d&&!isNaN(d)?d.toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'';
+    el.innerHTML=!t[0]?'Sicherung nach OneDrive: <b>nicht eingerichtet</b>':t[0]==='OK'?`Letzte Sicherung nach OneDrive: <b>${esc(when)}</b>${d&&Date.now()-d>36*3600e3?' <span class="late">– älter als 1 Tag!</span>':''}`:`<span class="late">Letzte Sicherung fehlgeschlagen (${esc(when)})</span>`}).catch(()=>{const el=$('#bkS');if(el)el.textContent=''});
   S.sheetClose=closeSheet;$('#uX').onclick=closeSheet;$('#uNew').onclick=()=>userForm(null);$('#impBtn').onclick=()=>{closeSheet();pickImport()};
   let L;try{L=await pb.collection('users').getFullList({sort:'name,email'})}catch(e){$('#uB').innerHTML='<p class="hint">Nutzer konnten nicht geladen werden.</p>';return}
   const box=$('#uB');if(!box)return;

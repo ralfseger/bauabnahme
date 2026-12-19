@@ -4,11 +4,15 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <style>
-body{margin:0;font-family:-apple-system,system-ui,Helvetica,Arial,sans-serif;background:#1f2328;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}
-form{background:#fff;color:#16181b;border-radius:16px;padding:24px;width:min(380px,100%);display:grid;gap:12px;border-top:6px solid #ffd400;box-sizing:border-box}
-h1{margin:0;font-size:22px}p{margin:0;color:#62676d;font-size:14px}
-input{min-height:46px;border:1px solid #dcddd9;border-radius:10px;padding:8px 12px;font-size:16px;width:100%;box-sizing:border-box}
-button,a.b{min-height:46px;border:0;border-radius:10px;background:#ffd400;color:#1f2328;font-weight:700;font-size:16px;display:grid;place-items:center;text-decoration:none}
+@font-face{font-family:'Archivo';font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(fonts/archivo-latin-wdth-normal.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:400;font-display:swap;src:url(fonts/figtree-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Figtree';font-weight:600;font-display:swap;src:url(fonts/figtree-latin-600-normal.woff2) format('woff2')}
+body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:linear-gradient(160deg,#002D67,#071226);min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}
+form{background:#fff;color:#0E1A2C;border-radius:16px;padding:28px;width:min(400px,100%);display:grid;gap:14px;border-top:4px solid #E8711C;box-sizing:border-box;box-shadow:0 24px 60px -30px rgba(0,0,0,.7)}
+h1{margin:0;font:800 30px/1.05 Archivo,"Arial Narrow",sans-serif;font-stretch:82%;color:#002D67}p{margin:0;color:#56637A;font-size:15px}
+input{min-height:48px;border:1px solid #D9DFE8;border-radius:10px;padding:8px 14px;font-size:16px;width:100%;box-sizing:border-box;font-family:inherit}
+button,a.b{min-height:48px;border:0;border-radius:999px;background:#E8711C;color:#fff;font-weight:600;font-size:16px;font-family:inherit;display:grid;place-items:center;text-decoration:none;box-shadow:0 8px 20px -12px rgba(232,113,28,.9)}
+button:hover,a.b:hover{background:#B5530C}
 .err{color:#c62828;font-weight:600;min-height:1em}
 </style></head><body>
 <form id="f"><h1>Passwort festlegen</h1><p>Wähle ein Passwort für die Bauabnahme (mindestens 8 Zeichen).</p>

@@ -42,11 +42,12 @@ const ns={
 };
 /* ---- Anmeldung ---- */
 let ready0;const authed=new Promise(r=>ready0=r);const ready=()=>{window.__me=pb.authStore.record;ready0()};
-const css=`#login{position:fixed;inset:0;z-index:100;background:#1f2328;display:grid;place-items:center;padding:20px}
-#login form{background:#fff;color:#16181b;border-radius:16px;padding:24px;width:min(380px,100%);display:grid;gap:12px;border-top:6px solid #ffd400}
-#login h1{margin:0;font-size:22px}#login p{margin:0;color:#62676d;font-size:14px}
-#login input{min-height:46px;border:1px solid #dcddd9;border-radius:10px;padding:8px 12px;font-size:16px;width:100%;box-sizing:border-box}
-#login button{min-height:46px;border:0;border-radius:10px;background:#ffd400;color:#1f2328;font-weight:700;font-size:16px}
+const css=`#login{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#002D67,#071226);display:grid;place-items:center;padding:20px}
+#login form{background:#fff;color:#0E1A2C;border-radius:16px;padding:28px;width:min(400px,100%);display:grid;gap:14px;border-top:4px solid #E8711C;box-shadow:0 24px 60px -30px rgba(0,0,0,.7)}
+#login h1{margin:0;font:800 32px/1.05 var(--display,Archivo,sans-serif);font-stretch:82%;color:#002D67}#login p{margin:0;color:#56637A;font-size:15px}
+#login input{min-height:48px;border:1px solid #D9DFE8;border-radius:10px;padding:8px 14px;font-size:16px;width:100%;box-sizing:border-box;background:#fff;color:#0E1A2C}
+#login button{min-height:48px;border:0;border-radius:999px;background:#E8711C;color:#fff;font-weight:600;font-size:16px;box-shadow:0 8px 20px -12px rgba(232,113,28,.9)}
+#login button:hover{background:#B5530C}
 #login .err{color:#c62828;font-weight:600;min-height:1em}`;
 function showLogin(msg){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
   const d=document.createElement('div');d.id='login';d.innerHTML=`<form><h1>Bauabnahme</h1><p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;

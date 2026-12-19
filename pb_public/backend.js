@@ -42,15 +42,17 @@ const ns={
 };
 /* ---- Anmeldung ---- */
 let ready0;const authed=new Promise(r=>ready0=r);const ready=()=>{window.__me=pb.authStore.record;ready0()};
-const css=`#login{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#002D67,#071226);display:grid;place-items:center;padding:20px}
-#login form{background:#fff;color:#0E1A2C;border-radius:16px;padding:28px;width:min(400px,100%);display:grid;gap:14px;border-top:4px solid #E8711C;box-shadow:0 24px 60px -30px rgba(0,0,0,.7)}
-#login h1{margin:0;font:800 32px/1.05 var(--display,Archivo,sans-serif);font-stretch:82%;color:#002D67}#login p{margin:0;color:#56637A;font-size:15px}
-#login input{min-height:48px;border:1px solid #D9DFE8;border-radius:10px;padding:8px 14px;font-size:16px;width:100%;box-sizing:border-box;background:#fff;color:#0E1A2C}
-#login button{min-height:48px;border:0;border-radius:999px;background:#E8711C;color:#fff;font-weight:600;font-size:16px;box-shadow:0 8px 20px -12px rgba(232,113,28,.9)}
-#login button:hover{background:#B5530C}
+const css=`#login{position:fixed;inset:0;z-index:100;background:#F6F7F9;border-top:8px solid #002D67;display:grid;place-items:center;padding:20px}
+#login form{background:#fff;color:#1B1F26;border-radius:8px;padding:32px 28px;width:min(420px,100%);display:grid;gap:14px;box-shadow:0 4px 24px rgba(0,30,70,.12)}
+#login .lg{height:40px;width:auto;justify-self:start;margin-bottom:6px}
+#login h1{margin:0;font:700 28px/1.15 var(--display,'Source Sans 3',sans-serif);color:#002D67}#login p{margin:0;color:#5C6573;font-size:16px}
+#login input{min-height:48px;border:1px solid #C9D1DC;border-radius:6px;padding:8px 14px;font-size:17px;width:100%;box-sizing:border-box;background:#fff;color:#1B1F26}
+#login input:focus{outline:2px solid #0066B3;outline-offset:0;border-color:#0066B3}
+#login button{min-height:48px;border:0;border-radius:999px;background:#0066B3;color:#fff;font-weight:600;font-size:17px}
+#login button:hover{background:#004F8C}
 #login .err{color:#c62828;font-weight:600;min-height:1em}`;
 function showLogin(msg){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
-  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><h1>VBMH-Bauabnahme</h1><p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;
+  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><img class="lg" src="logo-vbmh.png" alt="Volksbank Mittelhessen"><h1>VBMH-Bauabnahme</h1><p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;
   document.body.appendChild(d);if(msg)d.querySelector('#lgX').textContent=msg;
   d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=d.querySelector('button');b.disabled=true;d.querySelector('#lgX').textContent='';
     try{await pb.collection('users').authWithPassword(d.querySelector('#lgE').value.trim(),d.querySelector('#lgP').value);d.remove();ready()}

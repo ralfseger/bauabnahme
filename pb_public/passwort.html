@@ -4,18 +4,20 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <style>
-@font-face{font-family:'Archivo';font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(fonts/archivo-latin-wdth-normal.woff2) format('woff2')}
-@font-face{font-family:'Figtree';font-weight:400;font-display:swap;src:url(fonts/figtree-latin-400-normal.woff2) format('woff2')}
-@font-face{font-family:'Figtree';font-weight:600;font-display:swap;src:url(fonts/figtree-latin-600-normal.woff2) format('woff2')}
-body{margin:0;font-family:Figtree,"Segoe UI",system-ui,sans-serif;background:linear-gradient(160deg,#002D67,#071226);min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}
-form{background:#fff;color:#0E1A2C;border-radius:16px;padding:28px;width:min(400px,100%);display:grid;gap:14px;border-top:4px solid #E8711C;box-sizing:border-box;box-shadow:0 24px 60px -30px rgba(0,0,0,.7)}
-h1{margin:0;font:800 30px/1.05 Archivo,"Arial Narrow",sans-serif;font-stretch:82%;color:#002D67}p{margin:0;color:#56637A;font-size:15px}
-input{min-height:48px;border:1px solid #D9DFE8;border-radius:10px;padding:8px 14px;font-size:16px;width:100%;box-sizing:border-box;font-family:inherit}
-button,a.b{min-height:48px;border:0;border-radius:999px;background:#E8711C;color:#fff;font-weight:600;font-size:16px;font-family:inherit;display:grid;place-items:center;text-decoration:none;box-shadow:0 8px 20px -12px rgba(232,113,28,.9)}
-button:hover,a.b:hover{background:#B5530C}
+@font-face{font-family:'Source Sans 3';font-weight:400;font-display:swap;src:url(fonts/source-sans-3-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Source Sans 3';font-weight:600;font-display:swap;src:url(fonts/source-sans-3-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Source Sans 3';font-weight:700;font-display:swap;src:url(fonts/source-sans-3-latin-700-normal.woff2) format('woff2')}
+body{margin:0;font-family:'Source Sans 3',"Segoe UI",system-ui,sans-serif;background:#F6F7F9;border-top:8px solid #002D67;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}
+form{background:#fff;color:#1B1F26;border-radius:8px;padding:32px 28px;width:min(420px,100%);display:grid;gap:14px;box-sizing:border-box;box-shadow:0 4px 24px rgba(0,30,70,.12)}
+.lg{height:40px;width:auto;justify-self:start;margin-bottom:6px}
+h1{margin:0;font:700 28px/1.15 'Source Sans 3',sans-serif;color:#002D67}p{margin:0;color:#5C6573;font-size:16px}
+input{min-height:48px;border:1px solid #C9D1DC;border-radius:6px;padding:8px 14px;font-size:17px;width:100%;box-sizing:border-box;font-family:inherit}
+input:focus{outline:2px solid #0066B3;outline-offset:0;border-color:#0066B3}
+button,a.b{min-height:48px;border:0;border-radius:999px;background:#0066B3;color:#fff;font-weight:600;font-size:17px;font-family:inherit;display:grid;place-items:center;text-decoration:none}
+button:hover,a.b:hover{background:#004F8C}
 .err{color:#c62828;font-weight:600;min-height:1em}
 </style></head><body>
-<form id="f"><h1>Passwort festlegen</h1><p>Wähle ein Passwort für die Bauabnahme (mindestens 8 Zeichen).</p>
+<form id="f"><img class="lg" src="logo-vbmh.png" alt="Volksbank Mittelhessen"><h1>Passwort festlegen</h1><p>Wähle ein Passwort für die Bauabnahme (mindestens 8 Zeichen).</p>
 <input id="p1" type="password" autocomplete="new-password" placeholder="Neues Passwort" minlength="8" required>
 <input id="p2" type="password" autocomplete="new-password" placeholder="Passwort wiederholen" minlength="8" required>
 <div class="err" id="x"></div><button>Speichern</button></form>

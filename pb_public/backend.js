@@ -50,7 +50,7 @@ const css=`#login{position:fixed;inset:0;z-index:100;background:linear-gradient(
 #login button:hover{background:#B5530C}
 #login .err{color:#c62828;font-weight:600;min-height:1em}`;
 function showLogin(msg){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
-  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><h1>Bauabnahme</h1><p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;
+  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><h1>VBMH-Bauabnahme</h1><p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;
   document.body.appendChild(d);if(msg)d.querySelector('#lgX').textContent=msg;
   d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=d.querySelector('button');b.disabled=true;d.querySelector('#lgX').textContent='';
     try{await pb.collection('users').authWithPassword(d.querySelector('#lgE').value.trim(),d.querySelector('#lgP').value);d.remove();ready()}

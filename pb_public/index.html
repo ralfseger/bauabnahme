@@ -31,7 +31,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px);background:var(--asph);color:#fff;border-bottom:3px solid var(--y);min-height:64px;box-shadow:0 6px 20px -12px rgba(0,20,50,.6)}
-.top .ttl{flex:1;display:flex;flex-direction:column;line-height:1.1}
+.top{flex-wrap:wrap;row-gap:8px}
+.top .ttl{flex:1 1 190px;display:flex;flex-direction:column;line-height:1.1}
+#hA{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-left:auto}
+#hA:empty{display:none}
+@media(max-width:600px){#hA .btn{min-height:40px;padding:0 14px}}
 .top b{font:800 22px/1.05 var(--display);font-stretch:80%;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top span{font-size:13px;color:#B9C8E0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .back{width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-size:24px;line-height:1}

@@ -1,0 +1,14 @@
+Hausschrift GenosGFG (Volksbanken Raiffeisenbanken)
+
+Die Schrift ist lizenzpflichtig und darf NICHT in dieses öffentliche GitHub-Repo.
+Die Dateien werden nur auf dem Server in diesen Ordner kopiert:
+  /opt/bauabnahme/app/pb_public/fonts/privat/
+
+Erwartete Dateinamen (eine Endung je Schnitt genügt: .woff2, .woff, .otf oder .ttf):
+  GenosGFG-Regular.woff2
+  GenosGFG-SemiBold.woff2
+  GenosGFG-Bold.woff2
+
+Fehlen die Dateien, nutzt die App automatisch Source Sans 3.
+Ist GenosGFG auf einem Gerät installiert (z. B. Bank-PC), wird sie auch ohne Dateien verwendet.
+Git ignoriert alles in diesem Ordner außer dieser Datei; Updates löschen die Schriftdateien nicht.

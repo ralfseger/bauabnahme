@@ -1,3 +1,5 @@
 pb_data/
 *.log
 .DS_Store
+pb_public/fonts/privat/*
+!pb_public/fonts/privat/LIESMICH.txt

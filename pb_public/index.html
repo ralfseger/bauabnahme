@@ -11,17 +11,17 @@
 <meta name="theme-color" content="#002D67">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VBMH-Bauabnahme</title>
-<style>@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/source-sans-3-latin-400-normal.woff2) format('woff2')}@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/source-sans-3-latin-600-normal.woff2) format('woff2')}@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/source-sans-3-latin-700-normal.woff2) format('woff2')}</style>
+<style>@font-face{font-family:'GenosGFG';font-style:normal;font-weight:400;font-display:swap;src:local('GenosGFG Regular'),local('GenosGFG-Regular'),url(fonts/privat/GenosGFG-Regular.woff2) format('woff2'),url(fonts/privat/GenosGFG-Regular.woff) format('woff'),url(fonts/privat/GenosGFG-Regular.otf) format('opentype'),url(fonts/privat/GenosGFG-Regular.ttf) format('truetype')}@font-face{font-family:'GenosGFG';font-style:normal;font-weight:600;font-display:swap;src:local('GenosGFG SemiBold'),local('GenosGFG-SemiBold'),url(fonts/privat/GenosGFG-SemiBold.woff2) format('woff2'),url(fonts/privat/GenosGFG-SemiBold.woff) format('woff'),url(fonts/privat/GenosGFG-SemiBold.otf) format('opentype'),url(fonts/privat/GenosGFG-SemiBold.ttf) format('truetype')}@font-face{font-family:'GenosGFG';font-style:normal;font-weight:700;font-display:swap;src:local('GenosGFG Bold'),local('GenosGFG-Bold'),url(fonts/privat/GenosGFG-Bold.woff2) format('woff2'),url(fonts/privat/GenosGFG-Bold.woff) format('woff'),url(fonts/privat/GenosGFG-Bold.otf) format('opentype'),url(fonts/privat/GenosGFG-Bold.ttf) format('truetype')}@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/source-sans-3-latin-400-normal.woff2) format('woff2')}@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/source-sans-3-latin-600-normal.woff2) format('woff2')}@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/source-sans-3-latin-700-normal.woff2) format('woff2')}</style>
 <style>
 /* VOICE: nüchtern, baustellentauglich, große Ziele für Daumen und Handschuhe
    IDEA: Mängelfähnchen, die auf dem Plan stecken
    PICTURE: der Grundriss mit nummerierten Pins ist das Bild
    COLOUR/TYPE: wie vb-mittelhessen.de – Navy #002D67 als Band, VR-Blau #0066B3 für Buttons und Links,
-   Orange #FF6600 nur im Logo und als Fokus, weiße Karten auf #F6F7F9; humanistische Sans (Source Sans 3)
+   Orange #FF6600 nur im Logo und als Fokus, weiße Karten auf #F6F7F9; Hausschrift GenosGFG (Dateien in fonts/privat, nicht im Repo), Ersatz Source Sans 3
    LAYOUT: Navy-Streifen, weißer Kopf mit Logo, Reiter, Arbeitsfläche; unter 600px alles einspaltig */
 :root{color-scheme:light;--bg:#F6F7F9;--card:#fff;--ink:#1B1F26;--mut:#5C6573;--line:#DDE2E9;--tint:#E8EFF5;
 --asph:#002D67;--brand:#0066B3;--brand-ink:#002D67;--y:#0066B3;--y-ink:#004F8C;--yi:#fff;--orange:#FF6600;
---display:"Source Sans 3","Segoe UI",Arial,sans-serif;--body:"Source Sans 3","Segoe UI",system-ui,Arial,sans-serif;
+--display:"GenosGFG","Source Sans 3","Segoe UI",Arial,sans-serif;--body:"GenosGFG","Source Sans 3","Segoe UI",system-ui,Arial,sans-serif;
 --shadow:0 2px 10px rgba(0,30,70,.08);
 --s-offen:#e5484d;--s-arbeit:#f08c00;--s-erledigt:#2f7fe0;--s-abgenommen:#1f9d63}
 *{box-sizing:border-box;min-width:0}
@@ -590,7 +590,7 @@ function drawShape(s){ax.save();ax.strokeStyle=ax.fillStyle=s.c;ax.lineWidth=s.l
   else if(s.t==='arrow'){const an=Math.atan2(b[1]-a[1],b[0]-a[0]),L=s.lw*4.5;ax.beginPath();ax.moveTo(a[0],a[1]);ax.lineTo(b[0]-Math.cos(an)*L*.6,b[1]-Math.sin(an)*L*.6);ax.stroke();ax.beginPath();ax.moveTo(b[0],b[1]);ax.lineTo(b[0]-L*Math.cos(an-.45),b[1]-L*Math.sin(an-.45));ax.lineTo(b[0]-L*Math.cos(an+.45),b[1]-L*Math.sin(an+.45));ax.closePath();ax.fill()}
   else if(s.t==='circle'){ax.beginPath();ax.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,Math.PI*2);ax.stroke()}
   else if(s.t==='rect'){ax.strokeRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))}
-  else if(s.t==='text'){ax.font=`bold ${s.lw*6}px 'Source Sans 3',Helvetica,sans-serif`;ax.textBaseline='middle';ax.shadowBlur=0;ax.lineWidth=s.lw*1.2;ax.strokeStyle=s.c==='#ffffff'||s.c==='#ffd400'?'#000':'#fff';ax.strokeText(s.s,a[0],a[1]);ax.fillText(s.s,a[0],a[1])}
+  else if(s.t==='text'){ax.font=`bold ${s.lw*6}px GenosGFG,'Source Sans 3',Helvetica,sans-serif`;ax.textBaseline='middle';ax.shadowBlur=0;ax.lineWidth=s.lw*1.2;ax.strokeStyle=s.c==='#ffffff'||s.c==='#ffd400'?'#000':'#fff';ax.strokeText(s.s,a[0],a[1]);ax.fillText(s.s,a[0],a[1])}
   ax.restore()}
 function drawA(){ax.drawImage(A.img,0,0,A.cv.width,A.cv.height);A.shapes.forEach(drawShape);if(A.drag)drawShape(A.drag)}
 const apt=e=>{const r=A.cv.getBoundingClientRect();return [(e.clientX-r.left)*A.cv.width/r.width,(e.clientY-r.top)*A.cv.height/r.height]};

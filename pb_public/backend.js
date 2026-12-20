@@ -42,11 +42,11 @@ const ns={
 };
 /* ---- Anmeldung ---- */
 let ready0;const authed=new Promise(r=>ready0=r);const ready=()=>{window.__me=pb.authStore.record;ready0()};
-const css=`#login{position:fixed;inset:0;z-index:100;background:#F6F7F9;border-top:8px solid #002D67;display:grid;place-items:center;padding:20px}
-#login form{background:#fff;color:#1B1F26;border-radius:8px;padding:32px 28px;width:min(420px,100%);display:grid;gap:14px;box-shadow:0 4px 24px rgba(0,30,70,.12)}
+const css=`#login{position:fixed;inset:0;z-index:100;background:#F5F7F9;border-top:8px solid #002D67;display:grid;place-items:center;padding:20px}
+#login form{background:#fff;color:#232323;border-radius:8px;padding:32px 28px;width:min(420px,100%);display:grid;gap:14px;box-shadow:0 4px 24px rgba(0,30,70,.12)}
 #login .lg{height:40px;width:auto;justify-self:start;margin-bottom:6px}
-#login h1{margin:0;font:700 28px/1.15 var(--display,'Source Sans 3',sans-serif);color:#002D67}#login p{margin:0;color:#5C6573;font-size:16px}
-#login input{min-height:48px;border:1px solid #C9D1DC;border-radius:6px;padding:8px 14px;font-size:17px;width:100%;box-sizing:border-box;background:#fff;color:#1B1F26}
+#login h1{margin:0;font:700 28px/1.15 var(--display,Mukta,sans-serif);color:#002D67}#login p{margin:0;color:#5A5F66;font-size:16px}
+#login input{min-height:48px;border:1px solid #C9D1DC;border-radius:6px;padding:8px 14px;font-size:17px;width:100%;box-sizing:border-box;background:#fff;color:#232323}
 #login input:focus{outline:2px solid #0066B3;outline-offset:0;border-color:#0066B3}
 #login button{min-height:48px;border:0;border-radius:999px;background:#0066B3;color:#fff;font-weight:600;font-size:17px}
 #login button:hover{background:#004F8C}

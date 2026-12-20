@@ -11,22 +11,23 @@
 <meta name="theme-color" content="#002D67">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VBMH-Bauabnahme</title>
-<style>@font-face{font-family:'GenosGFG';font-style:normal;font-weight:400;font-display:swap;src:local('GenosGFG Regular'),local('GenosGFG-Regular'),url(fonts/privat/GenosGFG-Regular.woff2) format('woff2'),url(fonts/privat/GenosGFG-Regular.woff) format('woff'),url(fonts/privat/GenosGFG-Regular.otf) format('opentype'),url(fonts/privat/GenosGFG-Regular.ttf) format('truetype')}@font-face{font-family:'GenosGFG';font-style:normal;font-weight:600;font-display:swap;src:local('GenosGFG SemiBold'),local('GenosGFG-SemiBold'),url(fonts/privat/GenosGFG-SemiBold.woff2) format('woff2'),url(fonts/privat/GenosGFG-SemiBold.woff) format('woff'),url(fonts/privat/GenosGFG-SemiBold.otf) format('opentype'),url(fonts/privat/GenosGFG-SemiBold.ttf) format('truetype')}@font-face{font-family:'GenosGFG';font-style:normal;font-weight:700;font-display:swap;src:local('GenosGFG Bold'),local('GenosGFG-Bold'),url(fonts/privat/GenosGFG-Bold.woff2) format('woff2'),url(fonts/privat/GenosGFG-Bold.woff) format('woff'),url(fonts/privat/GenosGFG-Bold.otf) format('opentype'),url(fonts/privat/GenosGFG-Bold.ttf) format('truetype')}@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/source-sans-3-latin-400-normal.woff2) format('woff2')}@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/source-sans-3-latin-600-normal.woff2) format('woff2')}@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/source-sans-3-latin-700-normal.woff2) format('woff2')}</style>
+<style>@font-face{font-family:'GenosGFG';font-style:normal;font-weight:400;font-display:swap;src:local('GenosGFG Regular'),local('GenosGFG-Regular'),url(fonts/privat/GenosGFG-Regular.woff2) format('woff2'),url(fonts/privat/GenosGFG-Regular.woff) format('woff'),url(fonts/privat/GenosGFG-Regular.otf) format('opentype'),url(fonts/privat/GenosGFG-Regular.ttf) format('truetype')}@font-face{font-family:'GenosGFG';font-style:normal;font-weight:600;font-display:swap;src:local('GenosGFG SemiBold'),local('GenosGFG-SemiBold'),url(fonts/privat/GenosGFG-SemiBold.woff2) format('woff2'),url(fonts/privat/GenosGFG-SemiBold.woff) format('woff'),url(fonts/privat/GenosGFG-SemiBold.otf) format('opentype'),url(fonts/privat/GenosGFG-SemiBold.ttf) format('truetype')}@font-face{font-family:'GenosGFG';font-style:normal;font-weight:700;font-display:swap;src:local('GenosGFG Bold'),local('GenosGFG-Bold'),url(fonts/privat/GenosGFG-Bold.woff2) format('woff2'),url(fonts/privat/GenosGFG-Bold.woff) format('woff'),url(fonts/privat/GenosGFG-Bold.otf) format('opentype'),url(fonts/privat/GenosGFG-Bold.ttf) format('truetype')}@font-face{font-family:'Mukta';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/mukta-latin-400-normal.woff2) format('woff2')}@font-face{font-family:'Mukta';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/mukta-latin-600-normal.woff2) format('woff2')}@font-face{font-family:'Mukta';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/mukta-latin-700-normal.woff2) format('woff2')}</style>
 <style>
 /* VOICE: nüchtern, baustellentauglich, große Ziele für Daumen und Handschuhe
    IDEA: Mängelfähnchen, die auf dem Plan stecken
    PICTURE: der Grundriss mit nummerierten Pins ist das Bild
    COLOUR/TYPE: wie vb-mittelhessen.de – Navy #002D67 als Band, VR-Blau #0066B3 für Buttons und Links,
-   Orange #FF6600 nur im Logo und als Fokus, weiße Karten auf #F6F7F9; Hausschrift GenosGFG (Dateien in fonts/privat, nicht im Repo), Ersatz Source Sans 3
+   Orange #FF6600 nur im Logo und als Fokus, weiße Karten auf #F6F7F9; Hausschrift GenosGFG (Dateien in fonts/privat, nicht im Repo), Ersatz Mukta
    LAYOUT: Navy-Streifen, weißer Kopf mit Logo, Reiter, Arbeitsfläche; unter 600px alles einspaltig */
-:root{color-scheme:light;--bg:#F6F7F9;--card:#fff;--ink:#1B1F26;--mut:#5C6573;--line:#DDE2E9;--tint:#E8EFF5;
+:root{color-scheme:light;--bg:#F5F7F9;--card:#fff;--ink:#232323;--mut:#5A5F66;--line:#DDE2E9;--tint:#E8EFF5;
 --asph:#002D67;--brand:#0066B3;--brand-ink:#002D67;--y:#0066B3;--y-ink:#004F8C;--yi:#fff;--orange:#FF6600;
---display:"GenosGFG","Source Sans 3","Segoe UI",Arial,sans-serif;--body:"GenosGFG","Source Sans 3","Segoe UI",system-ui,Arial,sans-serif;
+--display:"GenosGFG","Mukta","Segoe UI",Arial,sans-serif;--body:"GenosGFG","Mukta","Segoe UI",system-ui,Arial,sans-serif;
 --shadow:0 2px 10px rgba(0,30,70,.08);
 --s-offen:#e5484d;--s-arbeit:#f08c00;--s-erledigt:#2f7fe0;--s-abgenommen:#1f9d63}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip}
-h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:0;color:var(--brand-ink)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:0;color:var(--ink)}
+h1{color:var(--brand-ink)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--orange);outline-offset:2px}
@@ -58,7 +59,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
 .pc{background:var(--card);border:0;border-radius:8px;padding:22px 24px;text-align:left;display:flex;flex-direction:column;gap:8px;width:100%;box-shadow:var(--shadow);transition:background .2s,box-shadow .2s}
 .pc:hover{background:var(--tint);box-shadow:0 6px 18px rgba(0,30,70,.14)}
-.pc h3{margin:0;font-size:22px;line-height:1.2;color:var(--ink)}
+.pc h3{margin:0;font-size:22px;line-height:1.2;color:var(--ink);font-weight:700}
 .pc .ad{color:var(--mut);font-size:14px}
 .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}
 .bar i{display:block;height:100%}
@@ -124,7 +125,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .loc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .foot{display:flex;gap:8px;justify-content:space-between;padding:4px 16px}
 .box{background:var(--card);border:0;border-radius:8px;padding:20px;box-shadow:var(--shadow);display:grid;gap:14px;margin-bottom:14px}
-.box h3{margin:0;font-size:21px;color:var(--brand-ink)}
+.box h3{margin:0;font-size:21px;color:var(--ink)}
 .radio{display:flex;flex-wrap:wrap;gap:8px}
 .radio label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:15px;color:var(--ink);margin:0}
 .radio input{width:20px;height:20px;min-height:0;accent-color:var(--brand)}
@@ -590,7 +591,7 @@ function drawShape(s){ax.save();ax.strokeStyle=ax.fillStyle=s.c;ax.lineWidth=s.l
   else if(s.t==='arrow'){const an=Math.atan2(b[1]-a[1],b[0]-a[0]),L=s.lw*4.5;ax.beginPath();ax.moveTo(a[0],a[1]);ax.lineTo(b[0]-Math.cos(an)*L*.6,b[1]-Math.sin(an)*L*.6);ax.stroke();ax.beginPath();ax.moveTo(b[0],b[1]);ax.lineTo(b[0]-L*Math.cos(an-.45),b[1]-L*Math.sin(an-.45));ax.lineTo(b[0]-L*Math.cos(an+.45),b[1]-L*Math.sin(an+.45));ax.closePath();ax.fill()}
   else if(s.t==='circle'){ax.beginPath();ax.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,Math.PI*2);ax.stroke()}
   else if(s.t==='rect'){ax.strokeRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))}
-  else if(s.t==='text'){ax.font=`bold ${s.lw*6}px GenosGFG,'Source Sans 3',Helvetica,sans-serif`;ax.textBaseline='middle';ax.shadowBlur=0;ax.lineWidth=s.lw*1.2;ax.strokeStyle=s.c==='#ffffff'||s.c==='#ffd400'?'#000':'#fff';ax.strokeText(s.s,a[0],a[1]);ax.fillText(s.s,a[0],a[1])}
+  else if(s.t==='text'){ax.font=`bold ${s.lw*6}px GenosGFG,Mukta,Helvetica,sans-serif`;ax.textBaseline='middle';ax.shadowBlur=0;ax.lineWidth=s.lw*1.2;ax.strokeStyle=s.c==='#ffffff'||s.c==='#ffd400'?'#000':'#fff';ax.strokeText(s.s,a[0],a[1]);ax.fillText(s.s,a[0],a[1])}
   ax.restore()}
 function drawA(){ax.drawImage(A.img,0,0,A.cv.width,A.cv.height);A.shapes.forEach(drawShape);if(A.drag)drawShape(A.drag)}
 const apt=e=>{const r=A.cv.getBoundingClientRect();return [(e.clientX-r.left)*A.cv.width/r.width,(e.clientY-r.top)*A.cv.height/r.height]};

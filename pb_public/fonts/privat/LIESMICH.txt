@@ -9,6 +9,6 @@ Erwartete Dateinamen (eine Endung je Schnitt genügt: .woff2, .woff, .otf oder .
   GenosGFG-SemiBold.woff2
   GenosGFG-Bold.woff2
 
-Fehlen die Dateien, nutzt die App automatisch Source Sans 3.
+Fehlen die Dateien, nutzt die App automatisch Mukta.
 Ist GenosGFG auf einem Gerät installiert (z. B. Bank-PC), wird sie auch ohne Dateien verwendet.
 Git ignoriert alles in diesem Ordner außer dieser Datei; Updates löschen die Schriftdateien nicht.

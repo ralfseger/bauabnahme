@@ -281,6 +281,9 @@ const colU=()=>pRef().collection('unterlagen');
 const deCmp=(a,b)=>String(a||'').localeCompare(String(b||''),'de',{numeric:true,sensitivity:'base'});
 const firmen=()=>S.stamm.filter(x=>x.typ==='firma').sort((a,b)=>deCmp(a.name,b.name));
 const personen=()=>S.stamm.filter(x=>x.typ==='person').sort((a,b)=>deCmp(a.name,b.name));
+const gewerkeStamm=()=>S.stamm.filter(x=>x.typ==='gewerk').sort((a,b)=>deCmp(a.name,b.name));
+const gewerkeListe=()=>{const g=gewerkeStamm().map(x=>x.name);return g.length?g:[...GEW].sort(deCmp)};
+const setSel=(el,v)=>{if(!el)return;if(el.tagName==='SELECT'&&v&&![...el.options].some(o=>o.value===v))el.add(new Option(v+' (nicht in Stammdaten)',v));el.value=v||''};
 const fOpt=f=>({v:f.name,l:f.name+(f.gewerk?' – '+f.gewerk:'')});
 const pOpt=x=>({v:x.name,l:x.name+(x.funktion?' – '+x.funktion:'')+(x.firma?' ('+x.firma+')':'')});
 /* Auswahlliste mit optionaler Freitext-Eingabe; Wert lesen mit selVal(id) */
@@ -473,15 +476,14 @@ function openDefect(id,init){
   const E={...src,photos:[...(src.photos||[])]};
   const firms=[...new Set(S.defects.map(d=>d.firma).filter(Boolean))];
   const sf=firmen().sort((a,b)=>(b.gewerk===E.gewerk)-(a.gewerk===E.gewerk)||deCmp(a.name,b.name));
-  const gws=[...new Set([...S.defects.map(d=>d.gewerk).filter(Boolean),...GEW])];
-  const pl=S.plans.find(p=>p.id===E.planId);
+    const pl=S.plans.find(p=>p.id===E.planId);
   openSheet(`<div class="sh"><h2>Mangel #${esc(E.nr)}</h2><button class="btn y" id="dOk">Fertig</button></div><div class="sb">
   <div class="seg" id="dSt">${ST.map(([k,l])=>`<button data-s="${k}" class="${E.status===k?'on s-'+k:''}">${l}</button>`).join('')}</div>
   <p class="dmeta">${E.created?`Angelegt ${E.erstelltVon?'von <b>'+esc(E.erstelltVon)+'</b> ':''}am ${esc(new Date(E.created).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}`:''}</p>
   <div class="f"><div class="lrow"><label for="dT">Kurzbezeichnung</label><button class="mini" id="dTpl">Vorlage</button><button class="mini" data-mic="dT" aria-label="Kurzbezeichnung diktieren">🎤</button></div><input id="dT" data-k="titel" value="${esc(E.titel)}" placeholder="z. B. Fliesenfuge gerissen"></div>
   <div class="f"><div class="lrow"><label for="dB">Beschreibung</label><button class="mini" data-mic="dB" aria-label="Beschreibung diktieren">🎤 Diktieren</button></div><textarea id="dB" data-k="beschreibung" placeholder="Was, wo, Umfang …">${esc(E.beschreibung)}</textarea></div>
   <div class="photos" id="dPh"></div>
-  <div class="two"><div class="f"><label for="dG">Gewerk</label><input id="dG" data-k="gewerk" list="gwL" value="${esc(E.gewerk)}"><datalist id="gwL">${gws.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div>
+  <div class="two"><div class="f"><label for="dG">Gewerk</label>${selHtml('dG',E.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– Gewerk wählen –',dk:'gewerk'})}</div>
   <div class="f"><label for="dF">Verantwortliche Firma</label>${sf.length?selHtml('dF',E.firma,sf.map(fOpt),{free:false,ph:'– keine Firma –',dk:'firma'}):`<input id="dF" data-k="firma" list="fiL" value="${esc(E.firma)}"><datalist id="fiL">${firms.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}</div></div>
   <div class="two"><div class="f"><label for="dY">Art</label><select id="dY" data-k="typ">${TYP.map(t=>`<option ${E.typ===t?'selected':''}>${t}</option>`).join('')}</select></div>
   <div class="f"><label for="dP">Priorität</label><select id="dP" data-k="prio">${PRIO.map(t=>`<option ${E.prio===t?'selected':''}>${t}</option>`).join('')}</select></div></div>
@@ -493,8 +495,8 @@ function openDefect(id,init){
   if(isNU()){sh.querySelectorAll('[data-k]').forEach(el=>{if(el.dataset.k!=='rueckmeldung')el.disabled=true});['#dTpl','#dDel','#dSaveTpl','#dMove'].forEach(q=>{const x=sh.querySelector(q);if(x)x.remove()});sh.querySelectorAll('[data-mic],[data-fr]').forEach(x=>x.remove());sh.querySelectorAll('#dSt [data-s]').forEach(b=>{if(b.dataset.s==='offen'||b.dataset.s==='abgenommen')b.disabled=true});if(E.status==='abgenommen')sh.querySelectorAll('#dSt [data-s]').forEach(b=>b.disabled=true);$('#dR').placeholder='z. B. erledigt am …, Material bestellt, Rückfrage …'}
   const close=async()=>{await flushDefect(id);closeSheet();if(E._new&&!E.titel&&!E.beschreibung&&!E.photos.length){await chains[id];colD().doc(id).delete().catch(()=>{});toast('Leerer Eintrag verworfen');syncCounts()}};
   S.sheetClose=close;$('#dOk').onclick=close;
-  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;if(el.dataset.k==='firma'&&!E.gewerk){const f=firmen().find(x=>x.name===el.value);if(f&&f.gewerk){E.gewerk=f.gewerk;S.lastGw=f.gewerk;const g=$('#dG');if(g)g.value=f.gewerk;saveDefect(id,{gewerk:f.gewerk})}}saveDefect(id,el.dataset.k==='rueckmeldung'?{rueckmeldung:el.value,rueckmeldungAt:Date.now()}:{[el.dataset.k]:el.value})})});
-  const setF=(k,v)=>{E[k]=v;const el=sh.querySelector(`[data-k="${k}"]`);if(el)el.value=v;saveDefect(id,{[k]:v})};
+  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;if(el.dataset.k==='firma'&&!E.gewerk){const f=firmen().find(x=>x.name===el.value);if(f&&f.gewerk){E.gewerk=f.gewerk;S.lastGw=f.gewerk;setSel($('#dG'),f.gewerk);saveDefect(id,{gewerk:f.gewerk})}}saveDefect(id,el.dataset.k==='rueckmeldung'?{rueckmeldung:el.value,rueckmeldungAt:Date.now()}:{[el.dataset.k]:el.value})})});
+  const setF=(k,v)=>{E[k]=v;setSel(sh.querySelector(`[data-k="${k}"]`),v);saveDefect(id,{[k]:v})};
   sh.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{const n=+b.dataset.fr;setF('frist',n?addDays(n):'');toast(n?`Frist: ${fmtD(E.frist)}`:'Frist entfernt',1500)});
   sh.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>micToggle(b,$('#'+b.dataset.mic)));
   if($('#dTpl'))$('#dTpl').onclick=()=>pickTpl(E.gewerk,t=>{setF('titel',t.titel);setF('beschreibung',E.beschreibung&&E.beschreibung.trim()&&E.beschreibung!==t.beschreibung?E.beschreibung.trim()+'\n'+t.beschreibung:t.beschreibung);if(t.gewerk&&!E.gewerk){setF('gewerk',t.gewerk);S.lastGw=t.gewerk}if(t.typ)setF('typ',t.typ);if(!E.frist)setF('frist',addDays(FRIST_STD));toast(`Vorlage übernommen${E.frist?' · Frist '+fmtD(E.frist):''}`)});
@@ -980,25 +982,42 @@ function openStamm(tab){if(tab)S.stTab=tab;S.stTab=S.stTab||'firma';S.stQ=S.stQ|
   <div id="sB"></div></div>`);
   S.sheetClose=closeSheet;$('#stX').onclick=closeSheet;$('#stNew').onclick=()=>stammForm(null,S.stTab);
   $('#stQ').oninput=e=>{S.stQ=e.target.value;renderStamm()};renderStamm()}
-const stHay=x=>[x.name,x.gewerk,x.ansprechpartner,x.funktion,x.firma,x.adresse,x.email,x.telefon,x.notiz].join(' ').toLowerCase();
+const stHay=x=>[x.name,x.typ==='gewerk'?'gewerk':'',x.gewerk,x.ansprechpartner,x.funktion,x.firma,x.adresse,x.email,x.telefon,x.notiz].join(' ').toLowerCase();
 function renderStamm(){const box=$('#sB');if(!box)return;
   const words=(S.stQ||'').toLowerCase().split(/\s+/).filter(Boolean),hit=x=>words.every(w=>stHay(x).includes(w));
-  const F=firmen().filter(hit),P=personen().filter(hit),tab=S.stTab;
-  $('#stTabs').innerHTML=[['firma','Firmen',F.length,firmen().length],['person','Personen',P.length,personen().length]].map(([k,l,n,t])=>`<button role="tab" data-st="${k}" class="${tab===k?'on':''}">${l} <span>${words.length?n+'/'+t:t}</span></button>`).join('');
+  const all={firma:firmen(),person:personen(),gewerk:gewerkeStamm()},tab=S.stTab;
+  const LBL={firma:['Firmen','+ Firma','Firmen'],person:['Personen','+ Person','Personen'],gewerk:['Gewerke','+ Gewerk','Gewerke']};
+  $('#stTabs').innerHTML=Object.keys(LBL).map(k=>{const n=all[k].filter(hit).length,t=all[k].length;return `<button role="tab" data-st="${k}" class="${tab===k?'on':''}">${LBL[k][0]} <span>${words.length?n+'/'+t:t}</span></button>`}).join('');
   $('#stTabs').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{S.stTab=b.dataset.st;renderStamm()});
-  $('#stNew').textContent=tab==='firma'?'+ Firma':'+ Person';
-  const L=tab==='firma'?F:P;$('#stC').textContent=words.length?`${L.length} Treffer`:`${L.length} ${tab==='firma'?'Firmen':'Personen'}`;
+  $('#stNew').textContent=LBL[tab][1];
+  const L=all[tab].filter(hit);$('#stC').textContent=words.length?`${L.length} Treffer`:`${L.length} ${LBL[tab][2]}`;
+  const nF=g=>firmen().filter(f=>f.gewerk===g).length;
   box.innerHTML=L.map(x=>tab==='firma'
     ?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.gewerk?`<span class="pill">${esc(x.gewerk)}</span>`:''}<small>${esc([x.ansprechpartner,x.adresse].filter(Boolean).join(' · '))}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
-    :`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.funktion?`<span class="pill">${esc(x.funktion)}</span>`:''}<small>${esc(x.firma||'')}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`).join('')
-    ||`<p class="hint">${words.length?'Keine Treffer für diese Suche.':tab==='firma'?'Noch keine Firmen angelegt. Firmen erscheinen als Auswahl bei Projekten (GU), Mängeln („Verantwortliche Firma“) und Nachunternehmern.':'Noch keine Personen angelegt. Personen erscheinen als Auswahl bei Projekten (Bauherr, Bauleitung).'}</p>`;
-  box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const x=S.stamm.find(y=>y.id===b.dataset.s);if(x)stammForm(x,x.typ)})}
+    :tab==='person'?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.funktion?`<span class="pill">${esc(x.funktion)}</span>`:''}<small>${esc(x.firma||'')}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
+    :`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b><small>${nF(x.name)?nF(x.name)+(nF(x.name)===1?' Firma':' Firmen'):'noch keine Firma'}${x.notiz?' · '+esc(x.notiz):''}</small></span><span>›</span></button>`).join('')
+    ||(tab==='gewerk'&&!all.gewerk.length?`<div class="empty"><h2>Noch keine eigene Gewerkeliste</h2><p>Bis dahin gilt die Standardliste mit ${GEW.length} Gewerken (${esc([...GEW].sort(deCmp).slice(0,6).join(', '))} …). Übernimm sie, um Gewerke zu ergänzen, umzubenennen oder zu löschen.</p><button class="btn y" id="gwSeed">Standardliste übernehmen</button></div>`
+     :`<p class="hint">${words.length?'Keine Treffer für diese Suche.':tab==='firma'?'Noch keine Firmen angelegt. Firmen erscheinen als Auswahl bei Projekten (Auftraggeber, GU), Mängeln („Verantwortliche Firma“) und Nachunternehmern.':'Noch keine Personen angelegt. Personen erscheinen als Auswahl bei der Bauleitung im Projekt.'}</p>`);
+  box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const x=S.stamm.find(y=>y.id===b.dataset.s);if(x)stammForm(x,x.typ)});
+  if($('#gwSeed'))$('#gwSeed').onclick=async()=>{$('#gwSeed').disabled=true;try{const t=Date.now();const have=new Set(gewerkeStamm().map(x=>x.name.toLowerCase()));let i=0;for(const g of [...GEW].sort(deCmp)){if(have.has(g.toLowerCase()))continue;await S.colS.doc().set({typ:'gewerk',name:g,created:t+i++})}toast(`${i} Gewerke übernommen`)}catch(e){toast(errMsg(e))}}}
+function gewerkForm(x,n){
+  openSheet(`<div class="sh"><h2>${n?'Neues Gewerk':esc(x.name)}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
+  <div class="f"><label for="sfN">Bezeichnung *</label><input id="sfN" value="${esc(x.name)}" placeholder="z. B. Photovoltaik"></div>
+  <div class="f"><label for="sfNo">Notiz</label><textarea id="sfNo" style="min-height:64px" placeholder="z. B. Abgrenzung zu anderen Gewerken">${esc(x.notiz)}</textarea></div>
+  ${n?'':'<p class="hint">Beim Umbenennen behalten bestehende Mängel und Firmen die alte Bezeichnung. Sie erscheint dort als „(nicht in Stammdaten)“, bis du sie neu auswählst.</p>'}
+  </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="sfDel">Löschen</button>'}<button class="btn y" id="sfOk">${n?'Anlegen':'Speichern'}</button></div>`);
+  S.sheetClose=closeSheet;$('#sfX').onclick=()=>openStamm('gewerk');setTimeout(()=>$('#sfN')&&$('#sfN').focus(),60);
+  $('#sfOk').onclick=async()=>{const v={typ:'gewerk',name:$('#sfN').value.trim(),notiz:$('#sfNo').value.trim()};if(!v.name){toast('Bitte eine Bezeichnung eingeben');return}
+    if(gewerkeStamm().some(y=>y.id!==x.id&&y.name.toLowerCase()===v.name.toLowerCase())){toast(`„${v.name}“ gibt es schon`);return}
+    $('#sfOk').disabled=true;try{if(n)await S.colS.doc().set({...v,created:Date.now()});else await S.colS.doc(x.id).update(v);toast('Gespeichert');openStamm('gewerk')}catch(e){toast(errMsg(e));$('#sfOk').disabled=false}};
+  if($('#sfDel'))$('#sfDel').onclick=async()=>{if(!await ask(`Gewerk „${x.name}“ löschen? Bestehende Mängel und Firmen behalten die Bezeichnung.`,'Löschen',true))return;try{await S.colS.doc(x.id).delete();toast('Gelöscht');openStamm('gewerk')}catch(e){toast(errMsg(e))}};
+}
 const FUNK=['Bauherr','Auftraggeber','Bauleitung','Projektleitung','Architekt','Fachplaner','Sachverständiger','Objektverwaltung','Ansprechpartner Firma'];
-function stammForm(x,typ){const n=!x;x=x||{typ,name:''};const fi=typ==='firma';
-  const gws=[...new Set([...GEW,...firmen().map(f=>f.gewerk).filter(Boolean)])];
+function stammForm(x,typ){const n=!x;x=x||{typ,name:''};const fi=typ==='firma',ge=typ==='gewerk';
+  if(ge)return gewerkForm(x,n);
   openSheet(`<div class="sh"><h2>${n?(fi?'Neue Firma':'Neue Person'):esc(x.name)}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
   <div class="f"><label for="sfN">${fi?'Firmenname *':'Name *'}</label><input id="sfN" value="${esc(x.name)}" placeholder="${fi?'z. B. Malerbetrieb Müller GmbH':'z. B. Max Mustermann'}"></div>
-  ${fi?`<div class="two"><div class="f"><label for="sfG">Gewerk</label><input id="sfG" list="sfGl" value="${esc(x.gewerk)}"><datalist id="sfGl">${gws.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div><div class="f"><label for="sfA">Ansprechpartner</label><input id="sfA" value="${esc(x.ansprechpartner)}"></div></div>`
+  ${fi?`<div class="two"><div class="f"><label for="sfG">Gewerk</label>${selHtml('sfG',x.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– kein Gewerk –'})}</div><div class="f"><label for="sfA">Ansprechpartner</label><input id="sfA" value="${esc(x.ansprechpartner)}"></div></div>`
      :`<div class="two"><div class="f"><label for="sfR">Funktion</label><input id="sfR" list="sfRl" value="${esc(x.funktion)}"><datalist id="sfRl">${FUNK.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div><div class="f"><label for="sfFi">Firma</label><input id="sfFi" list="sfFl" value="${esc(x.firma)}"><datalist id="sfFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist></div></div>`}
   <div class="two"><div class="f"><label for="sfE">E-Mail</label><input id="sfE" type="email" value="${esc(x.email)}"></div><div class="f"><label for="sfT">Telefon</label><input id="sfT" type="tel" value="${esc(x.telefon)}"></div></div>
   ${fi?`<div class="f"><label for="sfAd">Anschrift</label><input id="sfAd" value="${esc(x.adresse)}" placeholder="Straße, PLZ Ort"></div>`:''}

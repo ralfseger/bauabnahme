@@ -5,6 +5,7 @@ Mängelerfassung und Abnahmeprotokolle für iPhone, iPad und Rechner – betrieb
 - Pläne (PDF/Bild) hochladen, Mängel per Pin verorten, Fotos markieren
 - Vorlagen je Gewerk, Fristen mit Kalender-Export (.ics), Diktat über die Tastatur
 - Abnahmeprotokoll mit Unterschriften als PDF, auch je Firma
+- Übergabeunterlagen je Projekt prüfen: Standardliste (18 Positionen), Status Fehlt/Erhalten/Geprüft/Nicht erforderlich, PDF-Ablage, Fehlliste für den GÜ als PDF
 - Mehrere Nutzer arbeiten gleichzeitig auf denselben Daten (Live-Aktualisierung)
 
 ## Einrichtung auf Proxmox
@@ -32,6 +33,8 @@ Nutzer legt der Admin direkt in der App an: Startseite → **Nutzer** → **+ Nu
 | Admin | alles | alles, inkl. Projekte und Nutzer verwalten |
 | Mitarbeiter | freigegebene Projekte komplett (oder „alle Projekte“) | Pläne, Mängel, Protokoll bearbeiten; keine Projekte anlegen/löschen |
 | Nachunternehmer | nur Mängel seiner Firma in freigegebenen Projekten | Status „In Bearbeitung/Erledigt“, Fotos, Rückmeldung |
+
+Den Reiter **Unterlagen** sehen und bearbeiten nur Admin und Mitarbeiter (in freigegebenen Projekten).
 
 Die Firma des Nachunternehmers muss genau so geschrieben sein wie im Feld „Verantwortliche Firma“ der Mängel. Die Rechte prüft der Server (`pb_migrations/…_roles.js`, `pb_hooks/rights.pb.js`), nicht nur die App.
 

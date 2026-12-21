@@ -5,9 +5,17 @@ onRecordCreateRequest((e) => {
   const L = require(`${__hooks}/rights_lib.js`);
   L.derive(e.record);
   const role = L.role(e), k = e.record.getString("kind");
+  // Wer einen Mangel angelegt hat, setzt der Server – nicht der Client
+  if (k === "defect" && e.auth) {
+    const d = L.data(e.record);
+    d.erstelltVon = e.auth.getString("name") || e.auth.getString("email");
+    d.erstelltVonId = e.auth.id;
+    if (!d.created) d.created = Date.now();
+    e.record.set("data", d);
+  }
   if (role === "admin") return e.next();
   if (role !== "mitarbeiter") throw new ForbiddenError("Keine Berechtigung zum Anlegen.");
-  if (k === "template") return e.next();
+  if (k === "template" || k === "stamm") return e.next();
   if ((k === "plan" || k === "defect" || k === "unterlage") && L.inProject(e.auth, e.record.getString("project"))) return e.next();
   throw new ForbiddenError("Projekte legt nur der Administrator an.");
 }, "docs");
@@ -26,7 +34,7 @@ onRecordUpdateRequest((e) => {
         if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) throw new ForbiddenError("Projektdaten ändert nur der Administrator.");
       }
     }
-    if (k !== "template" && !L.inProject(e.auth, e.record.getString("project"))) throw new ForbiddenError("Kein Zugriff auf dieses Projekt.");
+    if (k !== "template" && k !== "stamm" && !L.inProject(e.auth, e.record.getString("project"))) throw new ForbiddenError("Kein Zugriff auf dieses Projekt.");
     return e.next();
   }
   if (role === "nachunternehmer") {
@@ -50,7 +58,7 @@ onRecordDeleteRequest((e) => {
   const L = require(`${__hooks}/rights_lib.js`);
   const role = L.role(e), k = e.record.getString("kind");
   if (role === "admin") return e.next();
-  if (role === "mitarbeiter" && (k === "template" || ((k === "plan" || k === "defect" || k === "unterlage") && L.inProject(e.auth, e.record.getString("project"))))) return e.next();
+  if (role === "mitarbeiter" && (k === "template" || k === "stamm" || ((k === "plan" || k === "defect" || k === "unterlage") && L.inProject(e.auth, e.record.getString("project"))))) return e.next();
   throw new ForbiddenError("Keine Berechtigung zum Löschen.");
 }, "docs");
 

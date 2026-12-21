@@ -33,7 +33,15 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 /* Markenleiste: links App-Marke (VR-IE + App-Name), rechts immer Volksbank Mittelhessen */
 .brand{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(3vw,12px) 10px;background:#fff;border-top:8px solid var(--asph)}
-.brand .app{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.brand .app{display:flex;flex-direction:column;align-items:flex-start;gap:3px;cursor:pointer;background:none;border:0;padding:0;text-align:left;font:inherit}
+.pc .vh{font-size:14px;color:var(--mut);margin:2px 0 0}
+.dmeta{font-size:13px;color:var(--mut);margin:-4px 2px 0}
+.rr{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rr b{display:block;font-weight:600}.rr small{color:var(--mut);font-size:13px}
+.rr select{min-height:40px}.rr select.lv-rw{border-color:var(--s-abgenommen);box-shadow:inset 4px 0 0 var(--s-abgenommen)}.rr select.lv-ro{border-color:var(--brand);box-shadow:inset 4px 0 0 var(--brand)}
+.rbox{margin-top:14px}.rbox h3{margin:0 0 2px;font-size:17px}
+.rtog{display:flex;gap:6px;margin:4px 0 6px}
+@media(max-width:600px){.rr{grid-template-columns:minmax(0,1fr) 140px}}
 .brand .app img{display:block;height:40px;width:auto}
 .brand .appn{font:700 17px/1 var(--display);color:var(--asph);letter-spacing:.02em;padding-left:2px}
 .hinweis{display:inline-block;margin-left:8px;padding:3px 8px 2px;border-radius:6px;background:#FFE8D6;color:#8A3A00;font:700 12px/1.1 var(--body);letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
@@ -83,7 +91,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .ptools .z{width:44px;padding:0;font-size:20px}
 .ptools .zl{font-size:14px;color:var(--mut);width:44px;text-align:center}
 .sp{flex:1}
-.pview{position:relative;background:#E9EDF2;border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:min(74vh,820px);-webkit-overflow-scrolling:touch}
+.pview{position:relative;touch-action:pan-x pan-y;background:#E9EDF2;border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:min(74vh,820px);-webkit-overflow-scrolling:touch}
 .pview.placing{outline:3px dashed var(--y);outline-offset:-3px;cursor:crosshair}
 .pin-layer{position:relative;margin:0 auto;min-width:100%}
 .pin-layer img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;background:#fff}
@@ -192,7 +200,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 </head>
 <body>
 <div class="brand">
-  <div class="app"><img src="logo-vrie.png" alt="VR-Immobilienentwicklung"><span class="appn">Bauabnahme<span class="hinweis" id="hinw" hidden></span></span></div>
+  <button class="app" id="homeBtn" type="button" aria-label="Zur Startseite" title="Zur Startseite"><img src="logo-vrie.png" alt="VR-Immobilienentwicklung"><span class="appn">Bauabnahme<span class="hinweis" id="hinw" hidden></span></span></button>
   <img class="parent" src="logo-vbmh.png" alt="Volksbank Mittelhessen">
 </div>
 <header class="top">
@@ -255,14 +263,31 @@ const ERG=[['erteilt','Abnahme erteilt'],['vorbehalt','Abnahme unter Vorbehalt d
 const JSPDF='lib/jspdf.umd.min.js';
 const PDFJS='lib/pdf.min.js';
 const PDFW='lib/pdf.worker.min.js';
-const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',st:'',gw:'',fi:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0,unt:[],untReady:false,uf:''};
+const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',st:'',gw:'',fi:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0,unt:[],untReady:false,uf:'',stamm:[],colS:null};
 const ME=()=>window.__me||{role:'admin'};const ROLE=()=>ME().role||'';const isAdmin=()=>ROLE()==='admin';const isNU=()=>ROLE()==='nachunternehmer';
 const RL={admin:'Admin',mitarbeiter:'Mitarbeiter',nachunternehmer:'Nachunternehmer'};
+/* Projektrechte: projects = bearbeiten (bzw. Zugriff für Nachunternehmer), projects_ro = nur ansehen (Mitarbeiter) */
+const idsOf=v=>String(v||'').split(/[\s,]+/).filter(Boolean);
+const lvOf=(u,pid)=>u.role==='admin'||u.projects==='*'||idsOf(u.projects).includes(pid)?'rw':idsOf(u.projects_ro).includes(pid)?'ro':'';
+const lvOpts=(role,lv)=>[['','Kein Zugriff'],...(role==='nachunternehmer'?[['rw','Zugriff']]:[['ro','Nur ansehen'],['rw','Bearbeiten']])].map(([k,l])=>`<option value="${k}" ${(role==='nachunternehmer'&&lv==='ro'?'rw':lv)===k?'selected':''}>${l}</option>`).join('');
+const isRO=()=>{if(ROLE()!=='mitarbeiter'||!S.pid)return false;const p=ME().projects||'';return !(p==='*'||idsOf(p).includes(S.pid))};
 const proj=()=>S.projects.find(p=>p.id===S.pid);
+const pTitle=p=>p.adresse||p.name||'Ohne Adresse';const pSub=p=>p.adresse?(p.name||''):'';
 const pRef=()=>S.colP.doc(S.pid);
 const colD=()=>pRef().collection('defects');
 const colPl=()=>pRef().collection('plans');
 const colU=()=>pRef().collection('unterlagen');
+/* Stammdaten: Firmen und Personen */
+const deCmp=(a,b)=>String(a||'').localeCompare(String(b||''),'de',{numeric:true,sensitivity:'base'});
+const firmen=()=>S.stamm.filter(x=>x.typ==='firma').sort((a,b)=>deCmp(a.name,b.name));
+const personen=()=>S.stamm.filter(x=>x.typ==='person').sort((a,b)=>deCmp(a.name,b.name));
+const fOpt=f=>({v:f.name,l:f.name+(f.gewerk?' – '+f.gewerk:'')});
+const pOpt=x=>({v:x.name,l:x.name+(x.funktion?' – '+x.funktion:'')+(x.firma?' ('+x.firma+')':'')});
+/* Auswahlliste mit optionaler Freitext-Eingabe; Wert lesen mit selVal(id) */
+function selHtml(id,val,opts,{free=true,ph='– bitte wählen –',dk=''}={}){val=val||'';const has=!val||opts.some(o=>o.v===val);
+  return `<select id="${id}" ${dk?`data-k="${dk}"`:''}><option value="">${esc(ph)}</option>${opts.map(o=>`<option value="${esc(o.v)}" ${o.v===val?'selected':''}>${esc(o.l)}</option>`).join('')}${has?'':`<option value="${esc(val)}" selected>${esc(val)} (nicht in Stammdaten)</option>`}${free?'<option value="__frei">✎ Andere Eingabe …</option>':''}</select>${free?`<input id="${id}_t" hidden placeholder="Name eingeben" style="margin-top:6px">`:''}`}
+function selWire(id){const s=document.getElementById(id),t=document.getElementById(id+'_t');if(!s||!t)return;s.addEventListener('change',()=>{t.hidden=s.value!=='__frei';if(!t.hidden)t.focus()})}
+function selVal(id){const s=document.getElementById(id);if(!s)return '';if(s.value==='__frei'){const t=document.getElementById(id+'_t');return t?t.value.trim():''}return s.value}
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const today=()=>ymd(new Date());
@@ -294,9 +319,16 @@ async function upload(blob){if(!S.assets)throw new Error('Upload in dieser Ansic
 function dropAsset(id){if(id&&S.assets)S.assets.delete(id).catch(()=>{})}
 
 /* ---------- header & routing ---------- */
-function setHeader(t,s,back,actions){$('#hT').textContent=t;$('#hS').textContent=s||'';$('#back').hidden=!back;$('#hA').innerHTML=actions||''}
+function setHeader(t,s,back,actions){$('#hT').textContent=t;$('#hS').textContent=(back&&isRO()?'👁 Nur ansehen · ':'')+(s||'');$('#back').hidden=!back;$('#hA').innerHTML=actions||''}
 $('#back').onclick=()=>closeProject();
+$('#homeBtn').onclick=async()=>{if(!$('#modal').hidden&&S.sheetClose)await S.sheetClose();closeDlg();if(S.pid)closeProject();else{render();window.scrollTo(0,0)}};
 function render(){if(!S.loaded)return;S.pid?renderProject():renderHome()}
+
+/* ---------- Nur-ansehen-Modus ---------- */
+const RO_HIDE='#addPlan,#place,#plMenu,#noPlan,#uAdd,#uSeed,#dTpl,#dDel,#dSaveTpl,#dMove,#phAdd,#udAdd,#udDel,#editProj,[data-mic],[data-fr],[data-x],[data-fx],[data-sig],[data-sigx],.ph .open,.foot .red';
+function roGuard(){if(!isRO())return;document.querySelectorAll(RO_HIDE).forEach(e=>{if(e.style.display!=='none')e.style.display='none'});
+  document.querySelectorAll('#sheet [data-k],#sheet .seg button,#sheet input[type=checkbox],#tb input[data-a],#tb textarea[data-a],#tb select[data-a]').forEach(e=>{if(!e.disabled)e.disabled=true})}
+new MutationObserver(roGuard).observe(document.body,{childList:true,subtree:true});
 
 /* ---------- home ---------- */
 function counts(list){const c={offen:0,arbeit:0,erledigt:0,abgenommen:0,total:list.length,late:0};list.forEach(d=>{c[d.status]=(c[d.status]||0)+1;if(isLate(d))c.late++});return c}
@@ -310,22 +342,24 @@ function renderHome(){
   if($('#newProj'))$('#newProj').onclick=()=>projForm();$('#dueBtn').onclick=openDue;
   if(!ROLE()){app.innerHTML='<div class="empty"><h2>Zugang noch nicht freigeschaltet</h2><p>Bitte den Administrator, dir eine Rolle und Projekte zuzuweisen.</p></div>';return}
   if(!S.projects.length){if(!isAdmin()){app.innerHTML=`<div class="empty">${flagArt}<h2>Noch keine Projekte</h2><p>Dir wurde noch kein Projekt freigegeben.</p></div>`;return}app.innerHTML=`<div class="empty">${flagArt}<h2>Noch kein Projekt</h2><p>Lege ein Bauvorhaben an, lade Pläne hoch und setze Mängel direkt auf den Grundriss.</p><button class="btn y" id="np2">+ Erstes Projekt anlegen</button></div>`;$('#np2').onclick=()=>projForm();return}
-  app.innerHTML=`<div id="dueBox"></div><div class="grid">${S.projects.map(p=>{const c=p.counts||{total:0};const ab=p.abn||{};return `<button class="pc" data-p="${esc(p.id)}"><h3>${esc(p.name||'Ohne Namen')}</h3><div class="ad">${esc(p.adresse||'')}${ab.datum?` · ${esc(ab.art||'Abnahme')} am ${esc(fmtD(ab.datum))}`:''}</div>${isNU()?'<div class="leg">Deine Mängel öffnen</div>':barHtml(c)+(c.total?legHtml(c):'<div class="leg">Noch keine Einträge</div>')+untCardHtml(p.unt)}</button>`}).join('')}</div>`;
+  const PS=[...S.projects].sort((a,b)=>(!a.adresse)-(!b.adresse)||deCmp(a.adresse||a.name,b.adresse||b.name));
+  app.innerHTML=`<div id="dueBox"></div><div class="grid">${PS.map(p=>{const c=p.counts||{total:0};const ab=p.abn||{};const t=pTitle(p),v=pSub(p);return `<button class="pc" data-p="${esc(p.id)}"><h3>${esc(t)}</h3>${v?`<div class="vh">${esc(v)}</div>`:''}<div class="ad">${esc([p.nr,ab.datum&&`${ab.art||'Abnahme'} am ${fmtD(ab.datum)}`].filter(Boolean).join(' · '))}</div>${isNU()?'<div class="leg">Deine Mängel öffnen</div>':barHtml(c)+(c.total?legHtml(c):'<div class="leg">Noch keine Einträge</div>')+untCardHtml(p.unt)}</button>`}).join('')}</div>`;
   app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>openProject(b.dataset.p));
   renderDueBox();if(Date.now()-S.dueAt>20000)loadDue().then(renderDueBox).catch(()=>{});
 }
 function projForm(p){
   const n=!p;p=p||{};
   const sh=openSheet(`<div class="sh"><h2>${n?'Neues Projekt':'Projekt bearbeiten'}</h2><button class="btn" id="pfX">Schließen</button></div><div class="sb">
-  <div class="f"><label for="pf1">Projektname *</label><input id="pf1" value="${esc(p.name)}" placeholder="z. B. Neubau 40 Wohnungen"></div>
-  <div class="f"><label for="pf2">Adresse</label><input id="pf2" value="${esc(p.adresse)}"></div>
-  <div class="two"><div class="f"><label for="pf3">Auftraggeber / Bauherr</label><input id="pf3" value="${esc(p.ag)}"></div><div class="f"><label for="pf4">Auftragnehmer / GU</label><input id="pf4" value="${esc(p.an)}"></div></div>
-  <div class="two"><div class="f"><label for="pf5">Bauleitung</label><input id="pf5" value="${esc(p.bl)}"></div><div class="f"><label for="pf6">Projektnummer</label><input id="pf6" value="${esc(p.nr)}"></div></div>
+  <div class="f"><label for="pf2">Adresse *</label><input id="pf2" value="${esc(p.adresse)}" placeholder="z. B. Musterstraße 12, 35390 Gießen"></div>
+  <div class="f"><label for="pf1">Vorhaben</label><input id="pf1" value="${esc(p.name)}" placeholder="z. B. Neubau Mehrfamilienhaus mit 8 Wohnungen"></div>
+  <div class="two"><div class="f"><label for="pf3">Auftraggeber / Bauherr</label>${selHtml('pf3',p.ag,[...personen().map(pOpt),...firmen().map(fOpt)])}</div><div class="f"><label for="pf4">Auftragnehmer / GU</label>${selHtml('pf4',p.an,firmen().map(fOpt))}</div></div>
+  <div class="two"><div class="f"><label for="pf5">Bauleitung</label>${selHtml('pf5',p.bl,personen().map(pOpt))}</div><div class="f"><label for="pf6">Projektnummer</label><input id="pf6" value="${esc(p.nr)}"></div></div>
+  ${S.stamm.length?'':`<p class="hint">Personen und Firmen für die Auswahllisten legst du unter „Verwaltung → Stammdaten“ an.</p>`}
   </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="pfDel">Projekt löschen</button>'}<button class="btn y" id="pfOk">${n?'Anlegen':'Speichern'}</button></div>`);
-  S.sheetClose=closeSheet;$('#pfX').onclick=closeSheet;
-  $('#pfOk').onclick=async()=>{const v={name:$('#pf1').value.trim(),adresse:$('#pf2').value.trim(),ag:$('#pf3').value.trim(),an:$('#pf4').value.trim(),bl:$('#pf5').value.trim(),nr:$('#pf6').value.trim()};if(!v.name){toast('Bitte einen Projektnamen eingeben');return}
+  S.sheetClose=closeSheet;$('#pfX').onclick=closeSheet;['pf3','pf4','pf5'].forEach(selWire);
+  $('#pfOk').onclick=async()=>{const v={name:$('#pf1').value.trim(),adresse:$('#pf2').value.trim(),ag:selVal('pf3'),an:selVal('pf4'),bl:selVal('pf5'),nr:$('#pf6').value.trim()};if(!v.adresse&&!v.name){toast('Bitte mindestens die Adresse eingeben');return}
     $('#pfOk').disabled=true;try{if(n){const ref=S.colP.doc();await ref.set({...v,created:Date.now(),counts:{total:0},abn:{art:ART[0],datum:today()}});closeSheet();openProject(ref.id);seedUnt(ref).catch(e=>toast('Unterlagenliste: '+errMsg(e)))}else{await pRef().update(v);closeSheet()}}catch(e){toast(errMsg(e));$('#pfOk').disabled=false}};
-  if(!n)$('#pfDel').onclick=async()=>{if(!await ask(`Projekt „${p.name}“ mit allen Plänen, Mängeln, Fotos und Unterlagen endgültig löschen?`,'Löschen',true))return;
+  if(!n)$('#pfDel').onclick=async()=>{if(!await ask(`Projekt „${p.adresse||p.name}“ mit allen Plänen, Mängeln, Fotos und Unterlagen endgültig löschen?`,'Löschen',true))return;
     try{for(const d of S.defects){(d.photos||[]).forEach(dropAsset);await colD().doc(d.id).delete()}for(const pl of S.plans){dropAsset(pl.assetId);await colPl().doc(pl.id).delete()}for(const u of S.unt){(u.dateien||[]).forEach(f=>dropAsset(f.id));await colU().doc(u.id).delete()}const ab=p.abn||{};dropAsset(ab.sigAG);dropAsset(ab.sigAN);await pRef().delete();closeSheet();closeProject();toast('Projekt gelöscht')}catch(e){toast(errMsg(e))}};
 }
 
@@ -344,7 +378,7 @@ function refreshCounts(){const t=$('#tabN');if(t)t.textContent=S.defects.length}
 let cntT;function syncCounts(){if(isNU())return;clearTimeout(cntT);cntT=setTimeout(()=>{const p=proj();if(!p)return;const c=counts(S.defects);const o=p.counts||{};if(['offen','arbeit','erledigt','abgenommen','total','late'].some(k=>(o[k]||0)!==(c[k]||0)))pRef().update({counts:c}).catch(()=>{})},1500)}
 function renderProject(){
   const p=proj();if(!p){app.innerHTML='<p class="hint">Wird geladen …</p>';return}
-  setHeader(p.name||'Projekt',[p.adresse,p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');
+  setHeader(pTitle(p),[pSub(p),p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');
   if($('#editProj'))$('#editProj').onclick=()=>projForm(proj());
   if(isNU()&&(S.tab==='report'||S.tab==='unt'))S.tab='plans';
   app.innerHTML=`<nav class="tabs" role="tablist">${[['plans','Pläne'],['list','Mängel <span id="tabN">'+S.defects.length+'</span>'],['unt','Unterlagen'],['report','Protokoll']].filter(([k])=>!(isNU()&&(k==='report'||k==='unt'))).map(([k,l])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav><section id="tb"></section>`;
@@ -362,17 +396,28 @@ function renderPlans(tb){
   tb.innerHTML=`<div class="chips scroll">${S.plans.map(x=>`<button class="chip ${x.id===pl.id?'on':''}" data-pl="${esc(x.id)}">${esc(x.name)} <small>(${S.defects.filter(d=>d.planId===x.id).length})</small></button>`).join('')}${isNU()?'':'<button class="chip add" id="addPlan">+ Plan</button>'}</div>
   <div class="ptools"><button class="btn z" id="zOut" aria-label="Verkleinern">−</button><span class="zl" id="zl">${Math.round(S.zoom*100)}%</span><button class="btn z" id="zIn" aria-label="Vergrößern">+</button>${isNU()?'':'<button class="btn" id="plMenu">Plan …</button>'}<span class="sp"></span>${isNU()?'':`<button class="btn y ${S.placing?'on':''}" id="place">${S.placing?'Auf Plan tippen … (Abbrechen)':'+ Mangel setzen'}</button>`}</div>
   <div class="pview ${S.placing?'placing':''}" id="pv"><div class="pin-layer" id="pl" style="width:${S.zoom*100}%"><img id="pimg" src="${esc(blobUrl(pl.assetId))}" alt="${esc(pl.name)}" draggable="false"></div></div>
-  <p class="hint">${isNU()?'Pins antippen, um deine Mängel zu öffnen.':'Tippe auf „+ Mangel setzen“ und dann auf die Stelle im Plan. Pins antippen zum Bearbeiten.'}</p>`;
+  <p class="hint">${isNU()?'Pins antippen, um deine Mängel zu öffnen.':'Tippe auf „+ Mangel setzen“ und dann auf die Stelle im Plan. Pins antippen zum Bearbeiten.'} Zoomen mit zwei Fingern oder mit + / −.</p>`;
   tb.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{S.planId=b.dataset.pl;S.zoom=1;renderPlans(tb)});
   if($('#addPlan'))$('#addPlan').onclick=pickPlan;
   $('#zIn').onclick=()=>zoom(1.5);$('#zOut').onclick=()=>zoom(1/1.5);
   if($('#place'))$('#place').onclick=()=>setPlacing(S.placing?null:{});
   if($('#plMenu'))$('#plMenu').onclick=()=>planMenu(pl);
   $('#pl').addEventListener('click',onPlanClick);
+  pinchWire($('#pv'));
   renderPins();
 }
 function setPlacing(v){S.placing=v;const b=$('#place');if(!b)return;b.classList.toggle('on',!!v);b.textContent=v?'Auf Plan tippen … (Abbrechen)':'+ Mangel setzen';$('#pv').classList.toggle('placing',!!v);if(v)toast(v.id?'Neue Position auf dem Plan antippen':'Stelle des Mangels auf dem Plan antippen')}
 function zoom(f){const pv=$('#pv');const z=Math.max(1,Math.min(8,S.zoom*f));const cx=(pv.scrollLeft+pv.clientWidth/2)/pv.scrollWidth,cy=(pv.scrollTop+pv.clientHeight/2)/pv.scrollHeight;S.zoom=z;$('#pl').style.width=z*100+'%';$('#zl').textContent=Math.round(z*100)+'%';pv.scrollLeft=cx*pv.scrollWidth-pv.clientWidth/2;pv.scrollTop=cy*pv.scrollHeight-pv.clientHeight/2}
+function zoomAt(z,cx,cy){const pv=$('#pv');if(!pv)return;z=Math.max(1,Math.min(8,z));const r=pv.getBoundingClientRect(),ox=cx-r.left,oy=cy-r.top;
+  const fx=(pv.scrollLeft+ox)/pv.scrollWidth,fy=(pv.scrollTop+oy)/pv.scrollHeight;S.zoom=z;$('#pl').style.width=z*100+'%';const zl=$('#zl');if(zl)zl.textContent=Math.round(z*100)+'%';
+  pv.scrollLeft=fx*pv.scrollWidth-ox;pv.scrollTop=fy*pv.scrollHeight-oy}
+function pinchWire(pv){let g=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2];
+  pv.addEventListener('touchstart',e=>{if(e.touches.length===2){g={d:dist(e.touches),z:S.zoom};e.preventDefault()}},{passive:false});
+  pv.addEventListener('touchmove',e=>{if(g&&e.touches.length===2){e.preventDefault();const[mx,my]=mid(e.touches);zoomAt(g.z*dist(e.touches)/g.d,mx,my)}},{passive:false});
+  pv.addEventListener('touchend',e=>{if(e.touches.length<2)g=null});
+  /* iPhone/iPad-Safari: Gesten-Ereignisse abfangen, damit nicht die ganze Seite zoomt */
+  ['gesturestart','gesturechange'].forEach(t=>pv.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+  pv.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoomAt(S.zoom*Math.exp(-e.deltaY/200),e.clientX,e.clientY)},{passive:false})}
 function renderPins(){const L=$('#pl');if(!L)return;L.querySelectorAll('.pin').forEach(x=>x.remove());const pl=curPlan();if(!pl)return;
   S.defects.filter(d=>d.planId===pl.id&&d.x!=null).forEach(d=>{const b=document.createElement('button');b.className='pin s-'+(d.status||'offen');b.style.left=d.x*100+'%';b.style.top=d.y*100+'%';b.dataset.d=d.id;b.title=d.titel||'';const s=document.createElement('span');s.textContent=d.nr;b.appendChild(s);L.appendChild(b)});
   document.querySelectorAll('[data-pl] small').forEach(sm=>{const id=sm.parentElement.dataset.pl;sm.textContent='('+S.defects.filter(d=>d.planId===id).length+')'})}
@@ -416,7 +461,7 @@ function flushDefect(id){clearTimeout(tmr[id]);const p=pend[id];if(!p)return cha
 function newDefect(extra){
   const nr=S.defects.reduce((m,d)=>Math.max(m,d.nr||0),0)+1;
   const last=S.defects[S.defects.length-1]||{};
-  const ref=colD().doc();const d={nr,titel:'',beschreibung:'',gewerk:'',firma:'',typ:'Mangel',prio:'mittel',frist:'',status:'offen',photos:[],planId:null,x:null,y:null,created:Date.now(),updated:Date.now(),...extra};
+  const ref=colD().doc();const d={nr,erstelltVon:ME().name||ME().email||'',erstelltVonId:ME().id||'',titel:'',beschreibung:'',gewerk:'',firma:'',typ:'Mangel',prio:'mittel',frist:'',status:'offen',photos:[],planId:null,x:null,y:null,created:Date.now(),updated:Date.now(),...extra};
   if(last.gewerk&&S.lastGw)d.gewerk=S.lastGw;
   queue(ref.id,()=>ref.set(d));syncCounts();
   openDefect(ref.id,{...d,id:ref.id,_new:true});
@@ -427,15 +472,17 @@ function openDefect(id,init){
   const src=init||S.defects.find(d=>d.id===id);if(!src)return;
   const E={...src,photos:[...(src.photos||[])]};
   const firms=[...new Set(S.defects.map(d=>d.firma).filter(Boolean))];
+  const sf=firmen().sort((a,b)=>(b.gewerk===E.gewerk)-(a.gewerk===E.gewerk)||deCmp(a.name,b.name));
   const gws=[...new Set([...S.defects.map(d=>d.gewerk).filter(Boolean),...GEW])];
   const pl=S.plans.find(p=>p.id===E.planId);
   openSheet(`<div class="sh"><h2>Mangel #${esc(E.nr)}</h2><button class="btn y" id="dOk">Fertig</button></div><div class="sb">
   <div class="seg" id="dSt">${ST.map(([k,l])=>`<button data-s="${k}" class="${E.status===k?'on s-'+k:''}">${l}</button>`).join('')}</div>
+  <p class="dmeta">${E.created?`Angelegt ${E.erstelltVon?'von <b>'+esc(E.erstelltVon)+'</b> ':''}am ${esc(new Date(E.created).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}`:''}</p>
   <div class="f"><div class="lrow"><label for="dT">Kurzbezeichnung</label><button class="mini" id="dTpl">Vorlage</button><button class="mini" data-mic="dT" aria-label="Kurzbezeichnung diktieren">🎤</button></div><input id="dT" data-k="titel" value="${esc(E.titel)}" placeholder="z. B. Fliesenfuge gerissen"></div>
   <div class="f"><div class="lrow"><label for="dB">Beschreibung</label><button class="mini" data-mic="dB" aria-label="Beschreibung diktieren">🎤 Diktieren</button></div><textarea id="dB" data-k="beschreibung" placeholder="Was, wo, Umfang …">${esc(E.beschreibung)}</textarea></div>
   <div class="photos" id="dPh"></div>
   <div class="two"><div class="f"><label for="dG">Gewerk</label><input id="dG" data-k="gewerk" list="gwL" value="${esc(E.gewerk)}"><datalist id="gwL">${gws.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div>
-  <div class="f"><label for="dF">Verantwortliche Firma</label><input id="dF" data-k="firma" list="fiL" value="${esc(E.firma)}"><datalist id="fiL">${firms.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div></div>
+  <div class="f"><label for="dF">Verantwortliche Firma</label>${sf.length?selHtml('dF',E.firma,sf.map(fOpt),{free:false,ph:'– keine Firma –',dk:'firma'}):`<input id="dF" data-k="firma" list="fiL" value="${esc(E.firma)}"><datalist id="fiL">${firms.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}</div></div>
   <div class="two"><div class="f"><label for="dY">Art</label><select id="dY" data-k="typ">${TYP.map(t=>`<option ${E.typ===t?'selected':''}>${t}</option>`).join('')}</select></div>
   <div class="f"><label for="dP">Priorität</label><select id="dP" data-k="prio">${PRIO.map(t=>`<option ${E.prio===t?'selected':''}>${t}</option>`).join('')}</select></div></div>
   <div class="f"><label for="dD">Frist zur Beseitigung</label><input id="dD" type="date" data-k="frist" value="${esc(E.frist)}"><div class="quick">${[7,14,28].map(n=>`<button class="mini" data-fr="${n}">+${n} Tage</button>`).join('')}<button class="mini" data-fr="0">keine Frist</button></div></div>
@@ -446,7 +493,7 @@ function openDefect(id,init){
   if(isNU()){sh.querySelectorAll('[data-k]').forEach(el=>{if(el.dataset.k!=='rueckmeldung')el.disabled=true});['#dTpl','#dDel','#dSaveTpl','#dMove'].forEach(q=>{const x=sh.querySelector(q);if(x)x.remove()});sh.querySelectorAll('[data-mic],[data-fr]').forEach(x=>x.remove());sh.querySelectorAll('#dSt [data-s]').forEach(b=>{if(b.dataset.s==='offen'||b.dataset.s==='abgenommen')b.disabled=true});if(E.status==='abgenommen')sh.querySelectorAll('#dSt [data-s]').forEach(b=>b.disabled=true);$('#dR').placeholder='z. B. erledigt am …, Material bestellt, Rückfrage …'}
   const close=async()=>{await flushDefect(id);closeSheet();if(E._new&&!E.titel&&!E.beschreibung&&!E.photos.length){await chains[id];colD().doc(id).delete().catch(()=>{});toast('Leerer Eintrag verworfen');syncCounts()}};
   S.sheetClose=close;$('#dOk').onclick=close;
-  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;saveDefect(id,el.dataset.k==='rueckmeldung'?{rueckmeldung:el.value,rueckmeldungAt:Date.now()}:{[el.dataset.k]:el.value})})});
+  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;if(el.dataset.k==='firma'&&!E.gewerk){const f=firmen().find(x=>x.name===el.value);if(f&&f.gewerk){E.gewerk=f.gewerk;S.lastGw=f.gewerk;const g=$('#dG');if(g)g.value=f.gewerk;saveDefect(id,{gewerk:f.gewerk})}}saveDefect(id,el.dataset.k==='rueckmeldung'?{rueckmeldung:el.value,rueckmeldungAt:Date.now()}:{[el.dataset.k]:el.value})})});
   const setF=(k,v)=>{E[k]=v;const el=sh.querySelector(`[data-k="${k}"]`);if(el)el.value=v;saveDefect(id,{[k]:v})};
   sh.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{const n=+b.dataset.fr;setF('frist',n?addDays(n):'');toast(n?`Frist: ${fmtD(E.frist)}`:'Frist entfernt',1500)});
   sh.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>micToggle(b,$('#'+b.dataset.mic)));
@@ -478,7 +525,7 @@ function renderList(tb){
   $('#fq').oninput=e=>{S.f.q=e.target.value;renderRows()};
   [['fst','st'],['fgw','gw'],['ffi','fi']].forEach(([i,k])=>$('#'+i).onchange=e=>{S.f[k]=e.target.value;renderRows()});
   if(isNU())$('#noPlan').remove();else $('#noPlan').onclick=()=>newDefect({});
-  $('#icsP').onclick=()=>{const p=proj();saveIcs(S.defects.filter(isDue).map(d=>({...d,pname:p.name})),'Fristen-'+(p.name||'Projekt'))};
+  $('#icsP').onclick=()=>{const p=proj();saveIcs(S.defects.filter(isDue).map(d=>({...d,pname:pTitle(p)})),'Fristen-'+pTitle(p))};
   renderRows();
 }
 function renderRows(){const box=$('#rows');if(!box)return;const L=filtered();$('#lc').textContent=`${L.length} von ${S.defects.length} Einträgen`;
@@ -607,13 +654,13 @@ async function makeUntPdf(scope,bis,say=()=>{}){
     const doc=new jsPDF({unit:'mm',format:'a4',compress:true});const M=15;let W=210,H=297,y=0;
     const dims=()=>{W=doc.internal.pageSize.getWidth();H=doc.internal.pageSize.getHeight()};
     const font=(sz,b,col=20)=>{doc.setFontSize(sz);doc.setFont('helvetica',b?'bold':'normal');Array.isArray(col)?doc.setTextColor(...col):doc.setTextColor(col)};
-    const head=()=>{dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,11,'F');doc.setFillColor(255,212,0);doc.rect(0,11,W,.9,'F');font(8.5,1,255);doc.text(title,M,7.2);font(8.5,0,[200,204,208]);doc.text(String(p.name||'').slice(0,90),W-M,7.2,{align:'right'});y=20};
+    const head=()=>{dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,11,'F');doc.setFillColor(255,212,0);doc.rect(0,11,W,.9,'F');font(8.5,1,255);doc.text(title,M,7.2);font(8.5,0,[200,204,208]);doc.text(String(pTitle(p)).slice(0,90),W-M,7.2,{align:'right'});y=20};
     const need=hh=>{if(y+hh>H-16){doc.addPage('a4','p');head()}};
     const kv=(l,v,lw=48)=>{if(!v)return;const lines=doc.splitTextToSize(String(v),W-2*M-lw);need(lines.length*4.8+2);font(9,1,110);doc.text(l,M,y);font(10,0);doc.text(lines,M+lw,y);y+=lines.length*4.8+2.2};
     const hl=t=>{need(14);font(13,1);doc.text(t,M,y);y+=2.5;doc.setDrawColor(31,35,40);doc.setLineWidth(.5);doc.line(M,y,W-M,y);y+=6};
     dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,34,'F');doc.setFillColor(255,212,0);doc.rect(0,34,W,2,'F');
-    font(22,1,255);doc.text(title,M,18);font(10.5,0,[210,214,218]);doc.text(doc.splitTextToSize(String(p.name||''),W-2*M)[0],M,27);y=48;
-    hl('Projekt');kv('Bauvorhaben',p.name);kv('Adresse',p.adresse);kv('Projektnummer',p.nr);kv('Auftraggeber',p.ag);kv('Auftragnehmer / GU',p.an);kv('Bauleitung',p.bl);kv('Stand',fmtD(today()));
+    font(22,1,255);doc.text(title,M,18);font(10.5,0,[210,214,218]);doc.text(doc.splitTextToSize([p.adresse,p.name].filter(Boolean).join(' – '),W-2*M)[0],M,27);y=48;
+    hl('Projekt');kv('Adresse',p.adresse);kv('Vorhaben',p.name);kv('Projektnummer',p.nr);kv('Auftraggeber',p.ag);kv('Auftragnehmer / GU',p.an);kv('Bauleitung',p.bl);kv('Stand',fmtD(today()));
     kv('Umfang',scope==='all'?'alle Positionen der Unterlagenliste':scope==='open'?'fehlende und noch nicht geprüfte Unterlagen':'fehlende Unterlagen');y+=3;
     const c=uCounts(S.unt);hl('Stand der Unterlagen');need(22);const bw=(W-2*M-9)/4;UST.forEach(([k,l],i)=>{const bx=M+i*(bw+3);doc.setFillColor(...URGB[k]);doc.roundedRect(bx,y,bw,17,2,2,'F');font(17,1,255);doc.text(String(c[k]||0),bx+4,y+8.5);font(8.5,0,255);doc.text(l,bx+4,y+14)});y+=23;
     font(10,0);doc.text(`${c.geprueft||0} von ${c.req} erforderlichen Unterlagen geprüft${c.sf?`, ${c.sf} sicherheitsrelevante Nachweise noch offen`:''}.`,M,y);y+=8;
@@ -631,7 +678,7 @@ async function makeUntPdf(scope,bis,say=()=>{}){
         doc.setFillColor(...(URGB[u.status]||URGB.fehlt));doc.rect(M,y0-4,1.4,y-y0+2.5,'F');doc.setDrawColor(215);doc.setLineWidth(.2);doc.line(M,y+.5,W-M,y+.5);y+=5.5}}
     const n=doc.getNumberOfPages();const stamp=new Date().toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
     for(let i=1;i<=n;i++){doc.setPage(i);dims();font(7.5,0,120);doc.text(`Erstellt am ${stamp}`,M,H-7);doc.text(`Seite ${i} von ${n}`,W-M,H-7,{align:'right'})}
-    const fname=`${title.replace(/ /g,'_')}_${String(p.name||'Projekt').replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,60)}_${today()}.pdf`;
+    const fname=`${title.replace(/ /g,'_')}_${String(pTitle(p)).replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,60)}_${today()}.pdf`;
     const blob=doc.output('blob');say('PDF fertig.');
     if(!S.downloads){toast('Download ist in dieser Ansicht nicht verfügbar.',6000);return}
     const r=await S.downloads.save({filename:fname,data:blob});if(r&&r.status==='saved')toast('PDF gespeichert');
@@ -697,15 +744,15 @@ async function makeReport(){
     const doc=new jsPDF({unit:'mm',format:'a4',compress:true});const M=15;let W=210,H=297,y=0;
     const dims=()=>{W=doc.internal.pageSize.getWidth();H=doc.internal.pageSize.getHeight()};
     const font=(sz,b,col=20)=>{doc.setFontSize(sz);doc.setFont('helvetica',b?'bold':'normal');Array.isArray(col)?doc.setTextColor(...col):doc.setTextColor(col)};
-    const head=()=>{dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,11,'F');doc.setFillColor(255,212,0);doc.rect(0,11,W,.9,'F');font(8.5,1,255);doc.text(o.title,M,7.2);font(8.5,0,[200,204,208]);doc.text(String(p.name||'').slice(0,90),W-M,7.2,{align:'right'});y=20};
+    const head=()=>{dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,11,'F');doc.setFillColor(255,212,0);doc.rect(0,11,W,.9,'F');font(8.5,1,255);doc.text(o.title,M,7.2);font(8.5,0,[200,204,208]);doc.text(String(pTitle(p)).slice(0,90),W-M,7.2,{align:'right'});y=20};
     const page=(or='p')=>{doc.addPage('a4',or);head()};
     const need=hh=>{if(y+hh>H-16)page()};
     const kv=(l,v,lw=48)=>{if(!v)return;const lines=doc.splitTextToSize(String(v),W-2*M-lw);need(lines.length*4.8+2);font(9,1,110);doc.text(l,M,y);font(10,0);doc.text(lines,M+lw,y);y+=lines.length*4.8+2.2};
     const hl=t=>{need(14);font(13,1);doc.text(t,M,y);y+=2.5;doc.setDrawColor(31,35,40);doc.setLineWidth(.5);doc.line(M,y,W-M,y);y+=6};
     /* cover */
     dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,34,'F');doc.setFillColor(255,212,0);doc.rect(0,34,W,2,'F');
-    font(22,1,255);doc.text(o.title,M,18);font(10.5,0,[210,214,218]);doc.text(doc.splitTextToSize(String(p.name||''),W-2*M)[0],M,27);y=48;
-    hl('Projekt');kv('Bauvorhaben',p.name);kv('Adresse',p.adresse);kv('Projektnummer',p.nr);kv('Auftraggeber',p.ag);kv('Auftragnehmer',p.an);kv('Bauleitung',p.bl);y+=3;
+    font(22,1,255);doc.text(o.title,M,18);font(10.5,0,[210,214,218]);doc.text(doc.splitTextToSize([p.adresse,p.name].filter(Boolean).join(' – '),W-2*M)[0],M,27);y=48;
+    hl('Projekt');kv('Adresse',p.adresse);kv('Vorhaben',p.name);kv('Projektnummer',p.nr);kv('Auftraggeber',p.ag);kv('Auftragnehmer',p.an);kv('Bauleitung',p.bl);y+=3;
     hl('Termin');kv('Art',a.art);kv('Datum',[fmtD(a.datum),a.zeit].filter(Boolean).join(', '));kv('Ort / Bereich',a.ort);kv('Teilnehmer',a.teilnehmer);
     const scope=[o.fi&&'Firma: '+o.fi,o.gw&&'Gewerk: '+o.gw,o.st==='open'?'nur offene Punkte':o.st==='notacc'?'ohne abgenommene Punkte':''].filter(Boolean).join(', ');kv('Umfang',scope||'alle erfassten Punkte');y+=3;
     hl('Zusammenfassung');const c=counts(ds);need(22);const bw=(W-2*M-9)/4;ST.forEach(([k,l],i)=>{const bx=M+i*(bw+3);doc.setFillColor(...SRGB[k]);doc.roundedRect(bx,y,bw,17,2,2,'F');font(17,1,255);doc.text(String(c[k]||0),bx+4,y+8.5);font(8.5,0,255);doc.text(l,bx+4,y+14)});y+=23;
@@ -754,7 +801,7 @@ async function makeReport(){
     /* footer */
     const n=doc.getNumberOfPages();const stamp=new Date().toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
     for(let i=1;i<=n;i++){doc.setPage(i);dims();font(7.5,0,120);doc.text(`Erstellt am ${stamp}`,M,H-7);doc.text(`Seite ${i} von ${n}`,W-M,H-7,{align:'right'})}
-    const fname=`${o.title}_${String(p.name||'Projekt').replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,60)}_${(a.datum||today())}.pdf`;
+    const fname=`${o.title}_${String(pTitle(p)).replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,60)}_${(a.datum||today())}.pdf`;
     const blob=doc.output('blob');say(`PDF fertig (${(blob.size/1048576).toFixed(1)} MB).`);
     if(!S.downloads){toast('Download ist in dieser Ansicht nicht verfügbar.',6000);return}
     try{const r=await S.downloads.save({filename:fname,data:blob});if(r.status==='saved')toast('PDF gespeichert')}catch(e){if(e.code==='host_unavailable')toast('Datei konnte nicht gespeichert werden.',6000);else if(e.code!=='declined')toast('Download fehlgeschlagen ('+e.code+')',5000)}
@@ -819,7 +866,7 @@ function initDict(d){if(!d)return;S.dict=d;
 
 /* ---------- deadlines ---------- */
 const isDue=d=>d.frist&&(d.status==='offen'||d.status==='arbeit');
-async function loadDue(){const out=[];await Promise.all(S.projects.map(async p=>{const s=await S.colP.doc(p.id).collection('defects').get();s.docs.forEach(x=>{const d={id:x.id,...x.data()};if(isDue(d))out.push({...d,pid:p.id,pname:p.name||'Projekt'})})}));out.sort((a,b)=>a.frist.localeCompare(b.frist));S.due=out;S.dueAt=Date.now();return out}
+async function loadDue(){const out=[];await Promise.all(S.projects.map(async p=>{const s=await S.colP.doc(p.id).collection('defects').get();s.docs.forEach(x=>{const d={id:x.id,...x.data()};if(isDue(d))out.push({...d,pid:p.id,pname:pTitle(p)})})}));out.sort((a,b)=>a.frist.localeCompare(b.frist));S.due=out;S.dueAt=Date.now();return out}
 function dueGroups(L){const t=today(),w=addDays(7);return [['Überfällig',L.filter(d=>d.frist<t)],['Heute fällig',L.filter(d=>d.frist===t)],['In den nächsten 7 Tagen',L.filter(d=>d.frist>t&&d.frist<=w)],['Später',L.filter(d=>d.frist>w)]]}
 function renderDueBox(){const el=$('#dueBox');if(!el||!S.due)return;const g=dueGroups(S.due);const late=g[0][1].length,soon=g[1][1].length+g[2][1].length;
   if(!late&&!soon){el.innerHTML='';return}
@@ -855,15 +902,17 @@ async function saveIcs(L,name){
 /* ---------- users (admin) ---------- */
 async function openUsers(){
   const pb=window.__pb;if(!pb)return;
-  openSheet(`<div class="sh"><h2>Verwaltung</h2><button class="btn" id="uX">Schließen</button></div><div class="sb"><div class="loc"><h3 style="margin:0;flex:1">Nutzer</h3><button class="btn y" id="uNew">+ Nutzer</button></div><div id="uB"><p class="hint">Wird geladen …</p></div>
+  openSheet(`<div class="sh"><h2>Verwaltung</h2><button class="btn" id="uX">Schließen</button></div><div class="sb"><div class="loc"><h3 style="margin:0;flex:1">Nutzer</h3><button class="btn" id="uRights">Projektrechte</button><button class="btn y" id="uNew">+ Nutzer</button></div><div id="uB"><p class="hint">Wird geladen …</p></div>
+  <div class="loc" style="margin-top:18px"><h3 style="margin:0;flex:1">Stammdaten</h3><button class="btn" id="sNewP">+ Person</button><button class="btn y" id="sNewF">+ Firma</button></div><div id="sB"></div>
   <h3 style="margin:18px 0 0">Daten</h3><div class="loc"><span class="hint" style="flex:1">Projekte aus der Claude-Version übernehmen (Datei aus „Export“). Schon importierte Projekte werden übersprungen.</span><button class="btn" id="impBtn">Import</button></div><p class="hint" id="bkS">Sicherung: wird geprüft …</p></div>`);
   window.__pb.send('/api/bauabnahme/backup',{}).then(r=>{const el=$('#bkS');if(!el)return;const t=(r.status||'').split(' '),d=t[1]?new Date(t[1]):null,when=d&&!isNaN(d)?d.toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'';
     el.innerHTML=!t[0]?'Sicherung nach OneDrive: <b>nicht eingerichtet</b>':t[0]==='OK'?`Letzte Sicherung nach OneDrive: <b>${esc(when)}</b>${d&&Date.now()-d>36*3600e3?' <span class="late">– älter als 1 Tag!</span>':''}`:`<span class="late">Letzte Sicherung fehlgeschlagen (${esc(when)})</span>`}).catch(()=>{const el=$('#bkS');if(el)el.textContent=''});
-  S.sheetClose=closeSheet;$('#uX').onclick=closeSheet;$('#uNew').onclick=()=>userForm(null);$('#impBtn').onclick=()=>{closeSheet();pickImport()};
+  S.sheetClose=closeSheet;$('#uX').onclick=closeSheet;$('#uNew').onclick=()=>userForm(null);$('#uRights').onclick=()=>openRights();$('#sNewF').onclick=()=>stammForm(null,'firma');$('#sNewP').onclick=()=>stammForm(null,'person');renderStammList();$('#impBtn').onclick=()=>{closeSheet();pickImport()};
   let L;try{L=await pb.collection('users').getFullList({sort:'name,email'})}catch(e){$('#uB').innerHTML='<p class="hint">Nutzer konnten nicht geladen werden.</p>';return}
   const box=$('#uB');if(!box)return;
-  const pn=u=>{if(u.role==='admin')return 'alle Projekte (Admin)';if(u.projects==='*')return 'alle Projekte';const ids=(u.projects||'').split(/[\s,]+/).filter(Boolean);const names=ids.map(i=>(S.projects.find(p=>p.id===i)||{}).name).filter(Boolean);return names.length?names.join(', '):'keine Projekte'};
-  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: freigegebene Projekte komplett · Nachunternehmer: nur Mängel seiner Firma, darf Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span><b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}</span>`:'<span class="pill warn">keine Rolle</span>'}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
+  const pn=u=>{if(u.role==='admin')return 'alle Projekte (Admin)';if(u.projects==='*')return u.role==='nachunternehmer'?'alle Projekte':'alle Projekte bearbeiten';const nm=v=>idsOf(v).map(i=>S.projects.find(p=>p.id===i)).filter(Boolean).map(pTitle);const rw=nm(u.projects),ro=u.role==='mitarbeiter'?nm(u.projects_ro):[];
+    return [rw.length&&(u.role==='nachunternehmer'?'':'bearbeiten: ')+rw.join(', '),ro.length&&'ansehen: '+ro.join(', ')].filter(Boolean).join(' · ')||'keine Projekte'};
+  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: je Projekt „Nur ansehen“ oder „Bearbeiten“ · Nachunternehmer: nur Mängel seiner Firma, darf Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span><b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}</span>`:'<span class="pill warn">keine Rolle</span>'}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
   box.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>userForm(L.find(u=>u.id===b.dataset.u)));
 }
 async function userForm(u){
@@ -873,14 +922,17 @@ async function userForm(u){
   openSheet(`<div class="sh"><h2>${n?'Neuer Nutzer':'Nutzer bearbeiten'}</h2><button class="btn" id="ufX">Zurück</button></div><div class="sb">
   <div class="two"><div class="f"><label for="uN">Name</label><input id="uN" value="${esc(u.name)}" placeholder="z. B. Müller – Malerbetrieb"></div><div class="f"><label for="uE">E-Mail *</label><input id="uE" type="email" value="${esc(u.email)}" autocomplete="off"></div></div>
   <div class="f"><label for="uR">Rolle</label><select id="uR" ${self?'disabled':''}>${Object.entries(RL).map(([k,l])=>`<option value="${k}" ${u.role===k?'selected':''}>${l}</option>`).join('')}</select></div>
-  <div class="f" id="uFw"><label for="uF">Firma (genau wie im Feld „Verantwortliche Firma“ der Mängel)</label><input id="uF" list="uFl" value="${esc(u.firma)}"><datalist id="uFl">${firms.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
-  <div class="f" id="uPw"><label>Projekte</label><label class="ck"><input type="checkbox" id="uAll" ${all?'checked':''}>Alle Projekte, auch künftige</label><div id="uPl">${S.projects.map(p=>`<label class="ck"><input type="checkbox" data-pid="${esc(p.id)}" ${sel.has(p.id)?'checked':''}>${esc(p.name||'Projekt')}</label>`).join('')||'<p class="hint">Noch keine Projekte.</p>'}</div></div>
+  <div class="f" id="uFw"><label for="uF">Firma – der Nachunternehmer sieht nur Mängel dieser Firma</label>${firmen().length?selHtml('uF',u.firma,firmen().map(fOpt),{free:false,ph:'– Firma wählen –'}):`<input id="uF" list="uFl" value="${esc(u.firma)}"><datalist id="uFl">${firms.map(f=>`<option value="${esc(f)}">`).join('')}</datalist><p class="hint">Tipp: Firmen unter „Stammdaten“ anlegen, dann erscheint hier eine Auswahlliste.</p>`}</div>
+  <div class="f" id="uPw"><label>Projekte</label><label class="ck"><input type="checkbox" id="uAll" ${all?'checked':''}>Alle Projekte bearbeiten, auch künftige</label><div id="uPl"></div></div>
   ${n?'<label class="ck"><input type="checkbox" id="uInv" checked>Einladung per E-Mail senden – der Nutzer legt sein Passwort selbst fest</label>':''}
   <div class="f" id="uPf"><label for="uP">${n?'Passwort * (mind. 8 Zeichen)':'Neues Passwort (leer lassen = unverändert)'}</label><input id="uP" type="text" autocomplete="new-password" value="${n?esc(genPw()):''}"></div>
   ${n?'<p class="hint" id="uPh">Ohne Einladung: Passwort dem Nutzer getrennt vom Link mitteilen (z. B. per SMS).</p>':'<button class="btn" id="uSend">Einladung / Passwort-Link erneut senden</button>'}
   </div><div class="foot">${n||self?'<span></span>':'<button class="btn red" id="ufDel">Nutzer löschen</button>'}<button class="btn y" id="ufOk">${n?'Anlegen':'Speichern'}</button></div>`);
   S.sheetClose=closeSheet;$('#ufX').onclick=openUsers;
-  const vis=()=>{const r=$('#uR').value;$('#uFw').hidden=r!=='nachunternehmer';$('#uPw').hidden=r==='admin';$('#uPl').hidden=$('#uAll').checked};
+  const cur={};[...S.projects].forEach(p=>cur[p.id]=lvOf({...u,role:u.role==='admin'?'mitarbeiter':u.role,projects:u.projects==='*'?'':u.projects},p.id));
+  const drawPl=()=>{const r=$('#uR').value;$('#uPl').innerHTML=[...S.projects].sort((a,b)=>deCmp(pTitle(a),pTitle(b))).map(p=>`<div class="rr"><span><b>${esc(pTitle(p))}</b>${pSub(p)?`<small>${esc(pSub(p))}</small>`:''}</span><select data-pid="${esc(p.id)}" class="lv-${cur[p.id]||'no'}" aria-label="Recht für ${esc(pTitle(p))}">${lvOpts(r,cur[p.id])}</select></div>`).join('')||'<p class="hint">Noch keine Projekte.</p>';
+    $('#uPl').querySelectorAll('[data-pid]').forEach(x=>x.onchange=()=>{cur[x.dataset.pid]=x.value;x.className='lv-'+(x.value||'no')})};
+  const vis=()=>{const r=$('#uR').value;$('#uFw').hidden=r!=='nachunternehmer';$('#uPw').hidden=r==='admin';$('#uPl').hidden=$('#uAll').checked;drawPl()};
   const vis2=()=>{const inv=$('#uInv');if(inv){$('#uPf').hidden=inv.checked;$('#uPh').hidden=inv.checked}};
   if($('#uInv'))$('#uInv').onchange=vis2;vis2();
   if($('#uSend'))$('#uSend').onclick=async()=>{try{await pb.collection('users').requestPasswordReset(u.email);toast(`Mail an ${u.email} gesendet`,4000)}catch(e){toast('Mail konnte nicht gesendet werden – Mail-Einstellungen in der Verwaltung prüfen.',6000)}};
@@ -891,8 +943,9 @@ async function userForm(u){
     if(!/^\S+@\S+\.\S+$/.test(email)){toast('Bitte eine gültige E-Mail eingeben');return}
     if(role==='nachunternehmer'&&!firma){toast('Für Nachunternehmer bitte die Firma eintragen');return}
     if((n||pw)&&pw.length<8){toast('Passwort: mindestens 8 Zeichen');return}
-    const projects=$('#uAll').checked?'*':[...document.querySelectorAll('#uPl [data-pid]')].filter(x=>x.checked).map(x=>x.dataset.pid).join(',');
-    const body={name:$('#uN').value.trim(),email,firma:role==='nachunternehmer'?firma:'',projects:role==='admin'?'':projects,verified:true};
+    const ids=lv=>Object.keys(cur).filter(k=>role==='nachunternehmer'?!!cur[k]:cur[k]===lv).join(',');
+    const projects=$('#uAll').checked?'*':ids('rw');
+    const body={name:$('#uN').value.trim(),email,firma:role==='nachunternehmer'?firma:'',projects:role==='admin'?'':projects,projects_ro:role==='mitarbeiter'&&!$('#uAll').checked?ids('ro'):'',verified:true};
     if(!self)body.role=role;if(pw){body.password=pw;body.passwordConfirm=pw}
     $('#ufOk').disabled=true;
     try{if(n)await pb.collection('users').create({...body,emailVisibility:false});else await pb.collection('users').update(u.id,body);
@@ -902,6 +955,47 @@ async function userForm(u){
   if($('#ufDel'))$('#ufDel').onclick=async()=>{if(!await ask(`Nutzer „${u.name||u.email}“ löschen? Die erfassten Mängel bleiben erhalten.`,'Löschen',true))return;try{await pb.collection('users').delete(u.id);toast('Nutzer gelöscht');openUsers()}catch(e){toast('Löschen fehlgeschlagen')}};
 }
 function genPw(){const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(const x of crypto.getRandomValues(new Uint8Array(12)))s+=a[x%a.length];return s}
+
+/* ---------- Projektrechte ---------- */
+async function openRights(){const pb=window.__pb;
+  openSheet(`<div class="sh"><h2>Projektrechte</h2><button class="btn" id="rX">Zurück</button></div><div class="sb"><p class="hint">Admins sehen und bearbeiten alles. Für Mitarbeiter und Nachunternehmer legst du hier je Projekt fest, wer es sieht. „Nur ansehen“: Pläne, Mängel, Unterlagen und Protokoll lesen und PDFs erstellen, aber nichts ändern. Nachunternehmer sehen im freigegebenen Projekt nur die Mängel ihrer Firma. Änderungen gelten sofort.</p><div id="rB"><p class="hint">Wird geladen …</p></div></div>`);
+  S.sheetClose=closeSheet;$('#rX').onclick=openUsers;
+  let L;try{L=(await pb.collection('users').getFullList({sort:'name,email'})).filter(u=>u.role&&u.role!=='admin')}catch(e){$('#rB').innerHTML='<p class="hint">Nutzer konnten nicht geladen werden.</p>';return}
+  const draw=()=>{const box=$('#rB');if(!box)return;
+    if(!L.length){box.innerHTML='<p class="hint">Es gibt noch keine Mitarbeiter oder Nachunternehmer. Lege sie unter „Nutzer“ an.</p>';return}
+    box.innerHTML=[...S.projects].sort((a,b)=>deCmp(pTitle(a),pTitle(b))).map(p=>{const n=L.filter(u=>lvOf(u,p.id)).length;return `<div class="box rbox"><h3>${esc(pTitle(p))}</h3>${pSub(p)?`<p class="hint" style="margin:0">${esc(pSub(p))}</p>`:''}<p class="hint" style="margin:2px 0 4px">${n} von ${L.length} Nutzern mit Zugriff · Admins immer</p>`+
+      L.map(u=>{const lv=lvOf(u,p.id),all=u.projects==='*';return `<div class="rr"><span><b>${esc(u.name||u.email)}</b><small>${esc(RL[u.role]||u.role)}${u.firma?' · '+esc(u.firma):''}</small></span>${all?`<small>alle Projekte (im Nutzer ändern)</small>`:`<select data-u="${esc(u.id)}" data-p="${esc(p.id)}" class="lv-${lv||'no'}" aria-label="Recht ${esc(u.name||u.email)} für ${esc(pTitle(p))}">${lvOpts(u.role,lv)}</select>`}</div>`}).join('')+'</div>'}).join('')||'<p class="hint">Noch keine Projekte.</p>';
+    box.querySelectorAll('select[data-u]').forEach(x=>x.onchange=async()=>{const u=L.find(y=>y.id===x.dataset.u),pid=x.dataset.p,v=x.value;
+      const rw=new Set(idsOf(u.projects)),ro=new Set(idsOf(u.projects_ro));rw.delete(pid);ro.delete(pid);if(v==='rw')rw.add(pid);if(v==='ro')ro.add(pid);
+      const body={projects:[...rw].join(','),projects_ro:u.role==='mitarbeiter'?[...ro].join(','):''};x.disabled=true;
+      try{const r=await pb.collection('users').update(u.id,body);Object.assign(u,{projects:r.projects,projects_ro:r.projects_ro});toast(`${u.name||u.email}: ${v==='rw'?(u.role==='nachunternehmer'?'Zugriff':'Bearbeiten'):v==='ro'?'Nur ansehen':'kein Zugriff'}`,1800)}
+      catch(e){toast('Speichern fehlgeschlagen ('+(e.status||e.message)+')',5000)}draw()})};
+  draw()}
+
+/* ---------- Stammdaten ---------- */
+function renderStammList(){const box=$('#sB');if(!box)return;const F=firmen(),P=personen();
+  box.innerHTML=`<p class="hint">Firmen und Personen erscheinen als Auswahl in Projekten (Bauherr, GU, Bauleitung), bei Mängeln („Verantwortliche Firma“) und bei Nachunternehmern.</p>`+
+  (F.length?`<p class="hint" style="margin:10px 2px 4px"><b>Firmen (${F.length})</b></p>`+F.map(f=>`<button class="dr" data-s="${esc(f.id)}"><span><b>${esc(f.name)}</b>${f.gewerk?`<span class="pill">${esc(f.gewerk)}</span>`:''}<small>${esc([f.ansprechpartner,f.email,f.telefon].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`).join(''):'<p class="hint">Noch keine Firmen angelegt.</p>')+
+  (P.length?`<p class="hint" style="margin:10px 2px 4px"><b>Personen (${P.length})</b></p>`+P.map(x=>`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.funktion?`<span class="pill">${esc(x.funktion)}</span>`:''}<small>${esc([x.firma,x.email,x.telefon].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`).join(''):'');
+  box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const x=S.stamm.find(y=>y.id===b.dataset.s);if(x)stammForm(x,x.typ)})}
+const FUNK=['Bauherr','Auftraggeber','Bauleitung','Projektleitung','Architekt','Fachplaner','Sachverständiger','Objektverwaltung','Ansprechpartner Firma'];
+function stammForm(x,typ){const n=!x;x=x||{typ,name:''};const fi=typ==='firma';
+  const gws=[...new Set([...GEW,...firmen().map(f=>f.gewerk).filter(Boolean)])];
+  openSheet(`<div class="sh"><h2>${n?(fi?'Neue Firma':'Neue Person'):esc(x.name)}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
+  <div class="f"><label for="sfN">${fi?'Firmenname *':'Name *'}</label><input id="sfN" value="${esc(x.name)}" placeholder="${fi?'z. B. Malerbetrieb Müller GmbH':'z. B. Max Mustermann'}"></div>
+  ${fi?`<div class="two"><div class="f"><label for="sfG">Gewerk</label><input id="sfG" list="sfGl" value="${esc(x.gewerk)}"><datalist id="sfGl">${gws.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div><div class="f"><label for="sfA">Ansprechpartner</label><input id="sfA" value="${esc(x.ansprechpartner)}"></div></div>`
+     :`<div class="two"><div class="f"><label for="sfR">Funktion</label><input id="sfR" list="sfRl" value="${esc(x.funktion)}"><datalist id="sfRl">${FUNK.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div><div class="f"><label for="sfFi">Firma</label><input id="sfFi" list="sfFl" value="${esc(x.firma)}"><datalist id="sfFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist></div></div>`}
+  <div class="two"><div class="f"><label for="sfE">E-Mail</label><input id="sfE" type="email" value="${esc(x.email)}"></div><div class="f"><label for="sfT">Telefon</label><input id="sfT" type="tel" value="${esc(x.telefon)}"></div></div>
+  ${fi&&!n?'<p class="hint">Hinweis: Wird der Firmenname geändert, bleiben bestehende Mängel und Nachunternehmer-Zugänge beim alten Namen. Ändere ihn daher nur bei Tippfehlern ohne bisherige Zuordnung.</p>':''}
+  </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="sfDel">Löschen</button>'}<button class="btn y" id="sfOk">${n?'Anlegen':'Speichern'}</button></div>`);
+  S.sheetClose=closeSheet;$('#sfX').onclick=openUsers;
+  $('#sfOk').onclick=async()=>{const v={typ,name:$('#sfN').value.trim(),email:$('#sfE').value.trim(),telefon:$('#sfT').value.trim()};
+    if(fi){v.gewerk=$('#sfG').value.trim();v.ansprechpartner=$('#sfA').value.trim()}else{v.funktion=$('#sfR').value.trim();v.firma=$('#sfFi').value.trim()}
+    if(!v.name){toast('Bitte einen Namen eingeben');return}
+    if(S.stamm.some(y=>y.typ===typ&&y.id!==x.id&&y.name.toLowerCase()===v.name.toLowerCase())){toast(`„${v.name}“ gibt es schon`);return}
+    $('#sfOk').disabled=true;try{if(n)await S.colS.doc().set({...v,created:Date.now()});else await S.colS.doc(x.id).update(v);toast('Gespeichert');openUsers()}catch(e){toast(errMsg(e));$('#sfOk').disabled=false}};
+  if($('#sfDel'))$('#sfDel').onclick=async()=>{if(!await ask(`„${x.name}“ aus den Stammdaten löschen? Bestehende Projekte und Mängel behalten den Namen.`,'Löschen',true))return;try{await S.colS.doc(x.id).delete();toast('Gelöscht');openUsers()}catch(e){toast(errMsg(e))}};
+}
 
 /* ---------- import (aus Claude-Version) ---------- */
 function pickImport(){let i=$('#fImp');if(!i){i=document.createElement('input');i.type='file';i.id='fImp';i.hidden=true;document.body.appendChild(i)}i.value='';i.onchange=()=>{const f=i.files&&i.files[0];if(!f){toast('Keine Datei ausgewählt');return}toast(`Datei wird gelesen (${(f.size/1048576).toFixed(1)} MB) …`,60000);setTimeout(()=>importAll(f).catch(e=>toast('Import fehlgeschlagen: '+(e.message||e),8000)),50)};i.click()}
@@ -943,8 +1037,10 @@ async function importAll(file){
   if(!db||!uid){clearTimeout(lt);app.innerHTML='<div class="note"><b>Speicher nicht verfügbar.</b><br>Bitte neu anmelden oder Verbindung zum Server prüfen.</div>';return}
   S.uid=uid;S.colP=db.doc('data/users/'+uid+'/app').collection('projects');S.colT=db.doc('data/users/'+uid+'/app').collection('templates');
   S.colT.orderBy('created').onSnapshot(s=>{S.tpls=s.docs.map(d=>({id:d.id,...d.data()}))},()=>{});
+  S.colS=db.doc('data/users/'+uid+'/app').collection('stammdaten');
+  if(!isNU())S.colS.orderBy('created').onSnapshot(s=>{S.stamm=s.docs.map(d=>({id:d.id,...d.data()}));renderStammList()},()=>{});
   S.colP.onSnapshot(s=>{S.projects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));if(!s.metadata.fromCache||s.size){clearTimeout(lt)}const first=!S.loaded;S.loaded=true;
-    if(S.pid){const p=proj();if(!p){closeProject();return}const busy=app.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!$('#tb')||(!busy&&S.tab==='report')){renderProject()}else{setHeader(p.name||'Projekt',[p.adresse,p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');if($('#editProj'))$('#editProj').onclick=()=>projForm(proj())}}else render();
+    if(S.pid){const p=proj();if(!p){closeProject();return}const busy=app.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!$('#tb')||(!busy&&S.tab==='report')){renderProject()}else{setHeader(pTitle(p),[pSub(p),p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');if($('#editProj'))$('#editProj').onclick=()=>projForm(proj())}}else render();
   },e=>{clearTimeout(lt);app.innerHTML='<div class="note">Projekte konnten nicht geladen werden ('+esc(e.code)+').</div>'});
 })();
 }

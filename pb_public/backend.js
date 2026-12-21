@@ -57,7 +57,7 @@ function showLogin(msg){const st=document.createElement('style');st.textContent=
   document.body.appendChild(d);if(msg)d.querySelector('#lgX').textContent=msg;
   d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=d.querySelector('button');b.disabled=true;d.querySelector('#lgX').textContent='';
     try{await pb.collection('users').authWithPassword(d.querySelector('#lgE').value.trim(),d.querySelector('#lgP').value);d.remove();ready()}
-    catch(e){d.querySelector('#lgX').textContent=e.status===0?'Server nicht erreichbar.':'E-Mail oder Passwort falsch.';b.disabled=false}}}
+    catch(e){d.querySelector('#lgX').textContent=e.status===0?'Server nicht erreichbar – bitte Verbindung prüfen.':e.status===400?'E-Mail oder Passwort falsch.':'Der Server antwortet nicht richtig (Fehler '+e.status+'). Bitte später erneut versuchen.';b.disabled=false}}}
 window.__logout=()=>{pb.authStore.clear();location.reload()};
 const start=()=>{if(pb.authStore.isValid)pb.collection('users').authRefresh().then(()=>ready()).catch(e=>{if(e.status===0){ready()}else{pb.authStore.clear();showLogin()}});else showLogin()};
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',start):start();

@@ -36,6 +36,8 @@ button{cursor:pointer}
 .brand .app{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .brand .app img{display:block;height:40px;width:auto}
 .brand .appn{font:700 17px/1 var(--display);color:var(--asph);letter-spacing:.02em;padding-left:2px}
+.hinweis{display:inline-block;margin-left:8px;padding:3px 8px 2px;border-radius:6px;background:#FFE8D6;color:#8A3A00;font:700 12px/1.1 var(--body);letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
+.hinweis[hidden]{display:none}
 .brand .parent{display:block;height:40px;width:auto;flex:none}
 @media(max-width:600px){.brand .app img{height:30px}.brand .parent{height:30px}.brand .appn{font-size:15px}}
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;padding:10px max(3vw,12px);background:#fff;color:var(--brand-ink);border-top:1px solid var(--line);border-bottom:1px solid var(--line);min-height:64px;box-shadow:0 2px 12px rgba(0,30,70,.06)}
@@ -190,7 +192,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 </head>
 <body>
 <div class="brand">
-  <div class="app"><img src="logo-vrie.png" alt="VR-Immobilienentwicklung"><span class="appn">Bauabnahme</span></div>
+  <div class="app"><img src="logo-vrie.png" alt="VR-Immobilienentwicklung"><span class="appn">Bauabnahme<span class="hinweis" id="hinw" hidden></span></span></div>
   <img class="parent" src="logo-vbmh.png" alt="Volksbank Mittelhessen">
 </div>
 <header class="top">
@@ -214,11 +216,13 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 <input type="file" id="fPlan" accept="image/*,application/pdf" hidden>
 <input type="file" id="fPhoto" accept="image/*" multiple hidden>
 <input type="file" id="fDoc" accept="application/pdf,image/*" multiple hidden>
+<script src="config.js"></script>
 <script src="pocketbase.js"></script>
 <script src="backend.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
+if(window.BA_HINWEIS){const h=document.getElementById('hinw');h.textContent=window.BA_HINWEIS;h.hidden=false;document.title='VBMH-Bauabnahme ('+window.BA_HINWEIS+')'}
 const app=$('#app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const blobUrl=id=>(window.__mockBlob&&window.__mockBlob(id))||('/_blob/'+id);

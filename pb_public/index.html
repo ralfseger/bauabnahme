@@ -352,7 +352,7 @@ function projForm(p){
   const sh=openSheet(`<div class="sh"><h2>${n?'Neues Projekt':'Projekt bearbeiten'}</h2><button class="btn" id="pfX">Schließen</button></div><div class="sb">
   <div class="f"><label for="pf2">Adresse *</label><input id="pf2" value="${esc(p.adresse)}" placeholder="z. B. Musterstraße 12, 35390 Gießen"></div>
   <div class="f"><label for="pf1">Vorhaben</label><input id="pf1" value="${esc(p.name)}" placeholder="z. B. Neubau Mehrfamilienhaus mit 8 Wohnungen"></div>
-  <div class="two"><div class="f"><label for="pf3">Auftraggeber / Bauherr</label>${selHtml('pf3',p.ag,[...personen().map(pOpt),...firmen().map(fOpt)])}</div><div class="f"><label for="pf4">Auftragnehmer / GU</label>${selHtml('pf4',p.an,firmen().map(fOpt))}</div></div>
+  <div class="two"><div class="f"><label for="pf3">Auftraggeber / Bauherr</label>${selHtml('pf3',p.ag,firmen().map(fOpt))}</div><div class="f"><label for="pf4">Auftragnehmer / GU</label>${selHtml('pf4',p.an,firmen().map(fOpt))}</div></div>
   <div class="two"><div class="f"><label for="pf5">Bauleitung</label>${selHtml('pf5',p.bl,personen().map(pOpt))}</div><div class="f"><label for="pf6">Projektnummer</label><input id="pf6" value="${esc(p.nr)}"></div></div>
   ${S.stamm.length?'':`<p class="hint">Personen und Firmen für die Auswahllisten legst du unter „Stammdaten“ an.</p>`}
   </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="pfDel">Projekt löschen</button>'}<button class="btn y" id="pfOk">${n?'Anlegen':'Speichern'}</button></div>`);

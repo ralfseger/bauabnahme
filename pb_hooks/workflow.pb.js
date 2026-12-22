@@ -68,13 +68,23 @@ routerAdd("POST", "/api/ba/mail/{id}/send", (e) => {
   const to = (d.an || []).filter((x) => x && x.email && x.aktiv !== false);
   if (!to.length) return e.json(400, { message: "Keine Empfänger ausgewählt." });
   let text = String(d.text || "").split("{{LINK}}").join(app);
-  if (d.anhang) text += "\n\nPDF: " + app + "/blob/" + d.anhang;
+  // PDF als Anhang (Datei aus dem Speicher); falls das nicht geht, Link anfügen
+  let attKey = "", attName = String(d.anhangName || "Protokoll.pdf").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue").replace(/ß/g, "ss").replace(/[^A-Za-z0-9._-]+/g, "_");
+  if (d.anhang) {
+    try { const a = $app.findRecordById("assets", d.anhang); attKey = a.baseFilesPath() + "/" + a.getString("file") } catch (err) { attKey = "" }
+    if (!attKey) text += "\n\nPDF: " + app + "/blob/" + d.anhang;
+  }
   const html = "<div style=\"font-family:Arial,sans-serif;font-size:14px;line-height:1.5\">" +
     text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/(https?:\/\/[^\s]+)/g, "<a href=\"$1\">$1</a>").replace(/\n/g, "<br>") + "</div>";
   const sent = [];
   for (const t of to) {
     try {
-      $app.newMailClient().send(new MailerMessage({ from: { address: st.meta.senderAddress, name: st.meta.senderName || "VBMH-Bauabnahme" }, to: [{ address: t.email, name: t.name || "" }], subject: d.betreff || "Bauabnahme", text, html }));
+      const msg = { from: { address: st.meta.senderAddress, name: st.meta.senderName || "VBMH-Bauabnahme" }, to: [{ address: t.email, name: t.name || "" }], subject: d.betreff || "Bauabnahme", text, html };
+      let fsys = null, rd = null;
+      try {
+        if (attKey) { fsys = $app.newFilesystem(); rd = fsys.getReader(attKey); msg.attachments = {}; msg.attachments[attName] = rd }
+        $app.newMailClient().send(new MailerMessage(msg));
+      } finally { try { if (rd) rd.close() } catch (x) {} try { if (fsys) fsys.close() } catch (x) {} }
       sent.push(t.email);
     } catch (err) { return e.json(502, { message: "Versand an " + t.email + " fehlgeschlagen: " + String(err), gesendet: sent }) }
   }

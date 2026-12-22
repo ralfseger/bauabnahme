@@ -9,7 +9,7 @@ function derive(r) {
   const s = (r.getString("parent") || "").split("/");
   let kind = "other", project = "";
   if (s[1] === "projects" && s.length === 2) { kind = "project"; project = r.id }
-  else if (s[1] === "projects" && s.length === 4) { project = s[2]; kind = s[3] === "plans" ? "plan" : s[3] === "defects" ? "defect" : s[3] === "unterlagen" ? "unterlage" : "other" }
+  else if (s[1] === "projects" && s.length === 4) { project = s[2]; kind = s[3] === "plans" ? "plan" : s[3] === "defects" ? "defect" : s[3] === "unterlagen" ? "unterlage" : s[3] === "protokolle" ? "protokoll" : s[3] === "mails" ? "mail" : "other" }
   else if (s[1] === "templates" && s.length === 2) { kind = "template" }
   else if (s[1] === "stammdaten" && s.length === 2) { kind = "stamm" }
   r.set("kind", kind); r.set("project", project);

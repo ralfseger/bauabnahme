@@ -263,7 +263,7 @@ const ERG=[['erteilt','Abnahme erteilt'],['vorbehalt','Abnahme unter Vorbehalt d
 const JSPDF='lib/jspdf.umd.min.js';
 const PDFJS='lib/pdf.min.js';
 const PDFW='lib/pdf.worker.min.js';
-const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',st:'',gw:'',fi:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0,unt:[],untReady:false,uf:'',stamm:[],colS:null};
+const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',st:'',gw:'',fi:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0,unt:[],prot:[],untReady:false,uf:'',stamm:[],colS:null};
 const ME=()=>window.__me||{role:'admin'};const ROLE=()=>ME().role||'';const isAdmin=()=>ROLE()==='admin';const isNU=()=>ROLE()==='nachunternehmer';
 const RL={admin:'Admin',mitarbeiter:'Mitarbeiter',nachunternehmer:'Nachunternehmer'};
 /* Projektrechte: projects = bearbeiten (bzw. Zugriff für Nachunternehmer), projects_ro = nur ansehen (Mitarbeiter) */
@@ -343,9 +343,9 @@ function barHtml(c){const t=c.total||0;if(!t)return '<div class="bar"></div>';re
 function legHtml(c){return `<div class="leg">${ST.map(([k,l])=>`<span><i class="dot s-${k}"></i>${l} <b>${c[k]||0}</b></span>`).join('')}${c.late?`<span class="late">${c.late} überfällig</span>`:''}</div>`}
 const flagArt=`<svg viewBox="0 0 320 170" aria-hidden="true"><rect x="10" y="20" width="300" height="140" rx="6" fill="#fff" stroke="#c9cbc6" stroke-width="2"/><path d="M30 40h120v60H30zM150 40h140v100H150zM30 100h120v40H30z" fill="none" stroke="#002D67" stroke-width="4"/><path d="M95 100v-18M215 40v30" stroke="#002D67" stroke-width="3"/><g transform="translate(88 70)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#e5484d" stroke="#fff" stroke-width="3"/></g><g transform="translate(240 112)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#f08c00" stroke="#fff" stroke-width="3"/></g><g transform="translate(70 128)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#1f9d63" stroke="#fff" stroke-width="3"/></g></svg>`;
 function renderHome(){
-  setHeader('Projekte',S.projects.length?`${S.projects.length} Projekt${S.projects.length>1?'e':''}`:'Projekte',false,(window.__logout?'<button class="btn ghost" id="lo" aria-label="Abmelden" title="Abmelden">⏻</button>':'')+(isAdmin()&&window.__pb?'<button class="btn ghost" id="usrBtn">Rechteverwaltung</button>':'')+(!isNU()&&ROLE()?'<button class="btn ghost" id="stBtn">Stammdaten</button>':'')+'<button class="btn ghost" id="dueBtn">Fristen</button>'+(isAdmin()?'<button class="btn y" id="newProj">+ Projekt</button>':''));
+  setHeader('Projekte',S.projects.length?`${S.projects.length} Projekt${S.projects.length>1?'e':''}`:'Projekte',false,(window.__logout?'<button class="btn ghost" id="lo" aria-label="Abmelden" title="Abmelden">⏻</button>':'')+(isAdmin()&&window.__pb?'<button class="btn ghost" id="usrBtn">Rechteverwaltung</button>':'')+(!isNU()&&ROLE()?'<button class="btn ghost" id="stBtn">Stammdaten</button><button class="btn ghost" id="poBtn">Postausgang<span id="poN"></span></button>':'')+'<button class="btn ghost" id="dueBtn">Fristen</button>'+(isAdmin()?'<button class="btn y" id="newProj">+ Projekt</button>':''));
   if($('#lo'))$('#lo').onclick=async()=>{if(await ask(`Abmelden${ME().email?' ('+ME().email+')':''}?`,'Abmelden'))window.__logout()};
-  if($('#usrBtn'))$('#usrBtn').onclick=openUsers;if($('#stBtn'))$('#stBtn').onclick=()=>openStamm();
+  if($('#usrBtn'))$('#usrBtn').onclick=openUsers;if($('#poBtn')){$('#poBtn').onclick=openPost;poCount()}if($('#stBtn'))$('#stBtn').onclick=()=>openStamm();
   if($('#newProj'))$('#newProj').onclick=()=>projForm();$('#dueBtn').onclick=openDue;
   if(!ROLE()){app.innerHTML='<div class="empty"><h2>Zugang noch nicht freigeschaltet</h2><p>Bitte den Administrator, dir eine Rolle und Projekte zuzuweisen.</p></div>';return}
   if(!S.projects.length){if(!isAdmin()){app.innerHTML=`<div class="empty">${flagArt}<h2>Noch keine Projekte</h2><p>Dir wurde noch kein Projekt freigegeben.</p></div>`;return}app.innerHTML=`<div class="empty">${flagArt}<h2>Noch kein Projekt</h2><p>Lege ein Bauvorhaben an, lade Pläne hoch und setze Mängel direkt auf den Grundriss.</p><button class="btn y" id="np2">+ Erstes Projekt anlegen</button></div>`;$('#np2').onclick=()=>projForm();return}
@@ -360,10 +360,10 @@ function projForm(p){
   const sh=openSheet(`<div class="sh"><h2>${n?'Neues Projekt':'Projekt bearbeiten'}</h2><button class="btn" id="pfX">Schließen</button></div><div class="sb">
   <div class="f"><label for="pf2">Adresse *</label><input id="pf2" value="${esc(p.adresse)}" placeholder="z. B. Musterstraße 12, 35390 Gießen"></div>
   <div class="f"><label for="pf1">Vorhaben</label><input id="pf1" value="${esc(p.name)}" placeholder="z. B. Neubau Mehrfamilienhaus mit 8 Wohnungen"></div>
-  <div class="two"><div class="f"><label for="pf3">Auftraggeber / Bauherr</label>${selHtml('pf3',p.ag,firmen().map(fOpt))}</div><div class="f"><label for="pf6">Projektnummer</label><input id="pf6" value="${esc(p.nr)}"></div></div>
+  <div class="two"><div class="f"><label for="pf3">Auftraggeber / Bauherr</label>${selHtml('pf3',p.ag,firmenKat(KAT[0]).list.map(fOpt))}${firmenKat(KAT[0]).fallback&&firmen().length?'<p class="hint">Noch keine Firma mit Kategorie „Bauherr / Auftraggeber“ – daher alle Firmen.</p>':''}</div><div class="f"><label for="pf6">Projektnummer</label><input id="pf6" value="${esc(p.nr)}"></div></div>
   <div class="f"><label for="pf5">Bauleitung</label>${selHtml('pf5',p.bl,blPers.map(pOpt))}${blAll?'<p class="hint">Noch keine Person mit Funktion „Bauleitung“ in den Stammdaten – daher werden alle Personen angezeigt.</p>':''}</div>
   <div class="f"><label>Vergabe</label><div class="seg" id="pfV"><button data-v="gu" class="${vg==='gu'?'on vg':''}">Generalunternehmer</button><button data-v="einzel" class="${vg==='einzel'?'on vg':''}">Einzelvergabe</button></div></div>
-  <div class="f" id="pfGU" ${vg==='gu'?'':'hidden'}><label for="pf4">Auftragnehmer / GU</label>${selHtml('pf4',p.an,firmen().map(fOpt))}</div>
+  <div class="f" id="pfGU" ${vg==='gu'?'':'hidden'}><label for="pf4">Auftragnehmer / GU</label>${selHtml('pf4',p.an,firmenKat(KAT[1]).list.map(fOpt))}</div>
   <div class="f" id="pfEV" ${vg==='einzel'?'':'hidden'}><label>Beteiligte Firmen (Einzelvergabe)</label><input id="pfFq" type="search" placeholder="Firma oder Gewerk suchen …" style="margin-bottom:6px"><div id="pfFl" style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px"></div><p class="hint" id="pfFc"></p></div>
   ${S.stamm.length?'':`<p class="hint">Personen und Firmen für die Auswahllisten legst du unter „Stammdaten“ an.</p>`}
   </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="pfDel">Projekt löschen</button>'}<button class="btn y" id="pfOk">${n?'Anlegen':'Speichern'}</button></div>`);
@@ -383,7 +383,8 @@ function projForm(p){
 function openProject(id){
   closeSubs();S.pid=id;S.tab='plans';S.planId=null;S.zoom=1;S.placing=null;S.plans=[];S.defects=[];S.f={q:'',st:'',gw:'',fi:''};
   S.un.push(colPl().orderBy('created').onSnapshot(s=>{S.plans=s.docs.map(d=>({id:d.id,...d.data()}));if(S.tab==='plans')renderTab()},e=>toast('Pläne nicht ladbar ('+e.code+')')));
-  S.unt=[];S.untReady=false;S.uf='';
+  S.unt=[];S.untReady=false;S.uf='';S.prot=[];
+  if(!isNU())S.un.push(colPr().onSnapshot(s=>{S.prot=s.docs.map(d=>({id:d.id,...d.data()}));renderProtList()},e=>{}));
   S.un.push(colU().orderBy('nr').onSnapshot(s=>{S.unt=s.docs.map(d=>({id:d.id,...d.data()}));S.untReady=true;syncUCounts();if(S.tab==='unt')renderTab();else if(S.tab==='report')renderUntSum()},e=>{S.untReady=true;toast('Unterlagen nicht ladbar ('+e.code+')')}));
   S.un.push(colD().orderBy('nr').onSnapshot(s=>{S.defects=s.docs.map(d=>({id:d.id,...d.data()}));refreshCounts();if(S.tab==='plans')renderPins();else if(S.tab==='list')renderRows();else if(S.tab==='report')renderSummary()},e=>toast('Mängel nicht ladbar ('+e.code+')')));
   renderProject();window.scrollTo(0,0);
@@ -498,6 +499,9 @@ function openDefect(id,init){
   <div class="photos" id="dPh"></div>
   <div class="two"><div class="f"><label for="dG">Gewerk</label>${selHtml('dG',E.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– Gewerk wählen –',dk:'gewerk'})}</div>
   <div class="f"><label for="dF">Verantwortliche Firma</label>${sf.length?selHtml('dF',E.firma,sf.map(f=>({v:f.name,l:(pfz.includes(f.name)?'★ ':'')+f.name+(f.gewerk?' – '+f.gewerk:'')})),{free:false,ph:'– keine Firma –',dk:'firma'}):`<input id="dF" data-k="firma" list="fiL" value="${esc(E.firma)}"><datalist id="fiL">${firms.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}</div></div>
+  ${isNU()?'':`<div class="f"><label for="dPe">Zuständige Person</label><select id="dPe" data-k="person"></select>
+   <div class="radio" style="margin-top:6px"><label><input type="checkbox" id="dWp" ${E.wfPerson===false?'':'checked'}>Person per E-Mail informieren</label><label><input type="checkbox" id="dWc" ${E.wfErsteller===false?'':'checked'}>Ersteller per E-Mail informieren</label></div>
+   <p class="hint" style="margin:2px">Benachrichtigungen bei Zuweisung, Statusänderung, 7 Tage vor und am Fristtag. Sie landen im Postausgang und gehen erst nach Freigabe raus.</p></div>`}
   <div class="two"><div class="f"><label for="dY">Art</label><select id="dY" data-k="typ">${TYP.map(t=>`<option ${E.typ===t?'selected':''}>${t}</option>`).join('')}</select></div>
   <div class="f"><label for="dP">Priorität</label><select id="dP" data-k="prio">${PRIO.map(t=>`<option ${E.prio===t?'selected':''}>${t}</option>`).join('')}</select></div></div>
   <div class="f"><label for="dD">Frist zur Beseitigung</label><input id="dD" type="date" data-k="frist" value="${esc(E.frist)}"><div class="quick">${[7,14,28].map(n=>`<button class="mini" data-fr="${n}">+${n} Tage</button>`).join('')}<button class="mini" data-fr="0">keine Frist</button></div></div>
@@ -508,7 +512,10 @@ function openDefect(id,init){
   if(isNU()){sh.querySelectorAll('[data-k]').forEach(el=>{if(el.dataset.k!=='rueckmeldung')el.disabled=true});['#dTpl','#dDel','#dSaveTpl','#dMove'].forEach(q=>{const x=sh.querySelector(q);if(x)x.remove()});sh.querySelectorAll('[data-mic],[data-fr]').forEach(x=>x.remove());sh.querySelectorAll('#dSt [data-s]').forEach(b=>{if(b.dataset.s==='offen'||b.dataset.s==='abgenommen')b.disabled=true});if(E.status==='abgenommen')sh.querySelectorAll('#dSt [data-s]').forEach(b=>b.disabled=true);$('#dR').placeholder='z. B. erledigt am …, Material bestellt, Rückfrage …'}
   const close=async()=>{await flushDefect(id);closeSheet();if(E._new&&!E.titel&&!E.beschreibung&&!E.photos.length){await chains[id];colD().doc(id).delete().catch(()=>{});toast('Leerer Eintrag verworfen');syncCounts()}};
   S.sheetClose=close;$('#dOk').onclick=close;
-  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;if(el.dataset.k==='firma'&&!E.gewerk){const f=firmen().find(x=>x.name===el.value);if(f&&f.gewerk){E.gewerk=f.gewerk;S.lastGw=f.gewerk;setSel($('#dG'),f.gewerk);saveDefect(id,{gewerk:f.gewerk})}}saveDefect(id,el.dataset.k==='rueckmeldung'?{rueckmeldung:el.value,rueckmeldungAt:Date.now()}:{[el.dataset.k]:el.value})})});
+  const fillPe=()=>{const pe=$('#dPe');if(!pe)return;const own=personen().filter(x=>E.firma&&x.firma===E.firma),L=own.length?own:personen();
+    pe.innerHTML='<option value="">– keine Person –</option>'+L.map(x=>`<option value="${esc(x.name)}" ${E.person===x.name?'selected':''}>${esc(pOpt(x).l)}${x.email?'':' (ohne E-Mail)'}</option>`).join('')+(E.person&&!L.some(x=>x.name===E.person)?`<option selected value="${esc(E.person)}">${esc(E.person)}</option>`:'')};fillPe();
+  if($('#dWp')){$('#dWp').onchange=()=>{E.wfPerson=$('#dWp').checked;saveDefect(id,{wfPerson:E.wfPerson})};$('#dWc').onchange=()=>{E.wfErsteller=$('#dWc').checked;saveDefect(id,{wfErsteller:E.wfErsteller})}}
+  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;if(el.dataset.k==='firma')fillPe();if(el.dataset.k==='firma'&&!E.gewerk){const f=firmen().find(x=>x.name===el.value);if(f&&f.gewerk){E.gewerk=f.gewerk;S.lastGw=f.gewerk;setSel($('#dG'),f.gewerk);saveDefect(id,{gewerk:f.gewerk})}}saveDefect(id,el.dataset.k==='rueckmeldung'?{rueckmeldung:el.value,rueckmeldungAt:Date.now()}:{[el.dataset.k]:el.value})})});
   const setF=(k,v)=>{E[k]=v;setSel(sh.querySelector(`[data-k="${k}"]`),v);saveDefect(id,{[k]:v})};
   sh.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{const n=+b.dataset.fr;setF('frist',n?addDays(n):'');toast(n?`Frist: ${fmtD(E.frist)}`:'Frist entfernt',1500)});
   sh.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>micToggle(b,$('#'+b.dataset.mic)));
@@ -715,7 +722,21 @@ function renderReport(tb){
   const p=proj();const a=p.abn||{};const fis=[...new Set([...S.defects.map(d=>d.firma),...S.unt.map(u=>u.firma),...projFirmen()].filter(Boolean))].sort(deCmp),gws=[...new Set(S.defects.map(d=>d.gewerk).filter(Boolean))].sort();
   tb.innerHTML=`<div class="box"><h3>Übersicht</h3><div id="sum"></div></div>
   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Übergabeunterlagen</h3><button class="btn" id="goUnt">Unterlagen öffnen</button></div><div id="untSum"></div></div>
-  <div class="box"><h3>Abnahmetermin</h3>
+  <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Protokolle</h3><button class="btn y" id="prN">+ Neues Protokoll</button></div><div id="prL"></div></div>
+  <div class="box"><h3>Schnellbericht als PDF</h3><p class="hint" style="margin-top:-6px">Ohne Termin und Unterschriften, z. B. als Mängelliste. Protokolle mit Unterschrift oben unter „Protokolle“.</p>
+   <div class="two"><div class="f"><label for="rT">Titel</label><select id="rT"><option>Abnahmeprotokoll</option><option>Mängelbericht</option><option>Begehungsprotokoll</option></select></div>
+   <div class="f"><label for="rS">Umfang</label><select id="rS"><option value="">Alle Einträge</option><option value="open">Nur offene + in Bearbeitung</option><option value="notacc">Alles außer abgenommen</option></select></div></div>
+   <div class="two"><div class="f"><label for="rF">Firma</label><select id="rF"><option value="">Alle Firmen</option>${fis.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><div class="f"><label for="rG">Gewerk</label><select id="rG"><option value="">Alle Gewerke</option>${gws.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div></div>
+   <div class="radio"><label><input type="checkbox" id="rP" checked>Pläne mit Pins</label><label><input type="checkbox" id="rL" checked>Planausschnitt je Mangel</label><label><input type="checkbox" id="rB" checked>Fotos</label><label><input type="checkbox" id="rN" checked>Offene Unterlagen</label></div>
+   <button class="btn y" id="mk">PDF erstellen</button><p class="hint" id="mkh">Für einen Bericht an eine einzelne Firma oben die Firma wählen.</p>
+  </div>`;
+  renderSummary();renderUntSum();$('#goUnt').onclick=()=>{S.tab='unt';renderProject()};
+  renderProtList();$('#prN').onclick=()=>newProt();
+  $('#mk').onclick=async()=>{const btn=$('#mk'),h=$('#mkh');btn.disabled=true;
+    const o={title:$('#rT').value,st:$('#rS').value,fi:$('#rF').value,gw:$('#rG').value,plans:$('#rP').checked,loc:$('#rL').checked,photos:$('#rB').checked,sig:false,unt:$('#rN').checked};
+    const r=await makeReport({},o,m=>h.textContent=m);btn.disabled=false;if(!r)return;const x=await S.downloads.save({filename:r.fname,data:r.blob});if(x&&x.status==='saved')toast('PDF gespeichert')};
+}
+const PROT_FORM=(a,p)=>`  <div class="box"><h3>Termin</h3>
    <div class="two"><div class="f"><label for="aA">Art der Begehung</label><select id="aA" data-a="art">${ART.map(x=>`<option ${a.art===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="f"><label for="aD">Datum</label><input id="aD" type="date" data-a="datum" value="${esc(a.datum)}"></div></div>
    <div class="two"><div class="f"><label for="aO">Ort / Bereich</label><input id="aO" data-a="ort" value="${esc(a.ort)}" placeholder="z. B. Haus A, EG–2. OG"></div><div class="two" style="gap:8px"><div class="f"><label for="aZ1">Beginn</label><select id="aZ1" data-a="zeitVon">${zeitOpts(a.zeitVon)}</select></div><div class="f"><label for="aZ2">Ende</label><select id="aZ2" data-a="zeitBis">${zeitOpts(a.zeitBis)}</select></div></div></div>
    ${a.zeit&&!a.zeitVon?`<p class="hint" style="margin:-4px 2px 6px">Bisher eingetragen: ${esc(a.zeit)}</p>`:''}
@@ -723,21 +744,113 @@ function renderReport(tb){
    <div class="f"><label>Ergebnis</label><div class="radio">${ERG.map(([k,l])=>`<label><input type="radio" name="erg" value="${k}" ${a.ergebnis===k?'checked':''}>${l}</label>`).join('')}</div></div>
    <div class="f"><label for="aB">Bemerkungen / Vorbehalte (z. B. Vertragsstrafe, Gewährleistungsbeginn)</label><textarea id="aB" data-a="bemerkung">${esc(a.bemerkung)}</textarea></div>
   </div>
-  <div class="box"><h3>Unterschriften</h3><div class="sig">${[['AG','Auftraggeber',p.ag],['AN','Auftragnehmer',p.an]].map(([k,l,n])=>`<div class="f"><label for="sn${k}">${l}${n?' – '+esc(n):''}</label><input id="sn${k}" data-a="name${k}" value="${esc(a['name'+k])}" placeholder="Name des Unterzeichners"><div class="sigbox" style="margin-top:8px">${a['sig'+k]?`<img src="${esc(blobUrl(a['sig'+k]))}" alt="Unterschrift ${l}">`:'<em>noch nicht unterschrieben</em>'}</div><div class="loc" style="margin-top:8px"><button class="btn" data-sig="${k}">${a['sig'+k]?'Neu unterschreiben':'Unterschreiben'}</button>${a['sig'+k]?`<button class="btn red" data-sigx="${k}">Entfernen</button>`:''}</div></div>`).join('')}</div></div>
-  <div class="box"><h3>Bericht als PDF</h3>
-   <div class="two"><div class="f"><label for="rT">Titel</label><select id="rT"><option>Abnahmeprotokoll</option><option>Mängelbericht</option><option>Begehungsprotokoll</option></select></div>
-   <div class="f"><label for="rS">Umfang</label><select id="rS"><option value="">Alle Einträge</option><option value="open">Nur offene + in Bearbeitung</option><option value="notacc">Alles außer abgenommen</option></select></div></div>
-   <div class="two"><div class="f"><label for="rF">Firma</label><select id="rF"><option value="">Alle Firmen</option>${fis.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><div class="f"><label for="rG">Gewerk</label><select id="rG"><option value="">Alle Gewerke</option>${gws.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div></div>
-   <div class="radio"><label><input type="checkbox" id="rP" checked>Pläne mit Pins</label><label><input type="checkbox" id="rL" checked>Planausschnitt je Mangel</label><label><input type="checkbox" id="rB" checked>Fotos</label><label><input type="checkbox" id="rN" checked>Offene Unterlagen</label><label><input type="checkbox" id="rU" checked>Unterschriften</label></div>
-   <button class="btn y" id="mk">PDF erstellen</button><p class="hint" id="mkh">Für einen Bericht an eine einzelne Firma oben die Firma wählen.</p>
-  </div>`;
-  renderSummary();renderUntSum();$('#goUnt').onclick=()=>{S.tab='unt';renderProject()};
-  tb.querySelectorAll('[data-a]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';let t;el.addEventListener(ev,()=>{clearTimeout(t);t=setTimeout(()=>saveAbn({[el.dataset.a]:el.value}),ev==='input'?700:0)})});
-  tb.querySelectorAll('input[name=erg]').forEach(r=>r.onchange=()=>saveAbn({ergebnis:r.value}));
-  tb.querySelectorAll('[data-sig]').forEach(b=>b.onclick=()=>signPad(b.dataset.sig));
-  tb.querySelectorAll('[data-sigx]').forEach(b=>b.onclick=async()=>{const k=b.dataset.sigx;const old=(proj().abn||{})['sig'+k];await saveAbn({['sig'+k]:null});dropAsset(old);renderTab()});
-  $('#mk').onclick=makeReport;
+  <div class="box"><h3>Unterschriften</h3><div class="sig">${[['AG','Auftraggeber',p.ag],['AN','Auftragnehmer',a.firma||p.an]].map(([k,l,n])=>`<div class="f"><label for="sn${k}">${l}${n?' – '+esc(n):''}</label><input id="sn${k}" data-a="name${k}" value="${esc(a['name'+k])}" placeholder="Name des Unterzeichners"><div class="sigbox" style="margin-top:8px">${a['sig'+k]?`<img src="${esc(blobUrl(a['sig'+k]))}" alt="Unterschrift ${l}">`:'<em>noch nicht unterschrieben</em>'}</div><div class="loc" style="margin-top:8px"><button class="btn" data-sig="${k}">${a['sig'+k]?'Neu unterschreiben':'Unterschreiben'}</button>${a['sig'+k]?`<button class="btn red" data-sigx="${k}">Entfernen</button>`:''}</div></div>`).join('')}</div></div>`;
+/* ---------- Protokolle (je Firma, Status Entwurf → Unterschrieben → Versendet) ---------- */
+const colPr=()=>pRef().collection('protokolle');
+const PST=[['entwurf','Entwurf'],['unterschrieben','Unterschrieben'],['versendet','Versendet']];
+const PSTC={entwurf:'#8a6d00',unterschrieben:'#0066B3',versendet:'#2e7d32'};
+const pstPill=s=>{const l=(PST.find(x=>x[0]===s)||PST[0])[1];return `<span class="pill" style="background:${PSTC[s]||PSTC.entwurf};color:#fff">${l}</span>`};
+const PTIT=['Abnahmeprotokoll','Begehungsprotokoll','Mängelbericht'];
+const protFirmen=()=>{const p=proj();return [...new Set([...projFirmen(),...S.defects.map(d=>d.firma),...S.unt.map(u=>u.firma)].filter(Boolean))].sort(deCmp)};
+function renderProtList(){const el=$('#prL');if(!el)return;const p=proj(),a=p.abn||{};
+  const legacy=!S.prot.length&&(a.datum||a.teilnehmer||a.sigAG||a.sigAN||a.ergebnis);
+  if(!S.prot.length){el.innerHTML=`<p class="hint">Noch kein Protokoll. Für jede Firma kann ein eigenes Protokoll mit eigenem Termin, Unterschriften und PDF angelegt werden.</p>${legacy?'<button class="btn" id="prLeg">Bisherige Abnahmeangaben als Protokoll übernehmen</button>':''}`;
+    if(legacy)$('#prLeg').onclick=async()=>{const o={...a};delete o.sigAtAG;delete o.sigAtAN;await newProt({...o,firma:'',titel:'Abnahmeprotokoll',status:a.sigAG&&a.sigAN?'unterschrieben':'entwurf'},true)};return}
+  const g={};S.prot.forEach(x=>{(g[x.firma||'']=g[x.firma||'']||[]).push(x)});
+  el.innerHTML=Object.keys(g).sort((x,y)=>(!x)-(!y)||deCmp(x,y)).map(f=>`<h4 style="margin:12px 0 4px">${esc(f||'Gesamtprojekt (ohne Firma)')}</h4>`+g[f].sort((x,y)=>(y.nr||0)-(x.nr||0)).map(x=>`<button class="dr" data-pr="${esc(x.id)}"><span><b>Nr. ${x.nr||'–'} · ${esc(x.titel||'Protokoll')}</b> ${x.datum?esc(fmtD(x.datum)):''}${x.art?' · '+esc(x.art):''}</span>${pstPill(x.status)}</button>`).join('')).join('');
+  el.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>openProt(b.dataset.pr))}
+async function newProt(pre,direct){
+  const go=async v=>{const nr=Math.max(0,...S.prot.map(x=>x.nr||0))+1;const ref=colPr().doc();
+    const d={nr,titel:'Abnahmeprotokoll',firma:'',art:ART[0],datum:today(),status:'entwurf',opt:{st:'',plans:true,loc:true,photos:true,unt:true},created:Date.now(),erstelltVon:ME().name||ME().email||'',...v};
+    try{await ref.set(d);S.prot=[...S.prot.filter(x=>x.id!==ref.id),{id:ref.id,...d}];renderProtList();openProt(ref.id)}catch(e){toast(errMsg(e))}};
+  if(direct)return go(pre||{});
+  const F=protFirmen();
+  const b=dlg(`<p><b>Neues Protokoll</b></p><div class="f"><label for="npF">Firma</label><select id="npF"><option value="">Gesamtprojekt (ohne Firma)</option>${F.map(f=>`<option>${esc(f)}</option>`).join('')}</select></div>
+   <div class="f"><label for="npT">Art des Protokolls</label><select id="npT">${PTIT.map(t=>`<option>${t}</option>`).join('')}</select></div>
+   <p class="hint">Das Protokoll startet leer. Im PDF erscheinen nur die Mängel und Unterlagen der gewählten Firma.</p>
+   <div class="acts"><button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Anlegen</button></div>`);
+  b.onclick=e=>{const x=e.target.closest('[data-a]');if(!x)return;const v={firma:$('#npF').value,titel:$('#npT').value};closeDlg();if(x.dataset.a==='1')go(v)}}
+let prChain=Promise.resolve();
+function protSave(id,patch){const x=S.prot.find(y=>y.id===id);if(x)Object.assign(x,patch);prChain=prChain.then(()=>colPr().doc(id).update(patch)).catch(e=>toast(errMsg(e)));return prChain}
+function openProt(id){const a=S.prot.find(x=>x.id===id);if(!a)return;const p=proj();const o=a.opt||{};const F=protFirmen();const ro=a.status==='versendet';
+  const sh=openSheet(`<div class="sh"><h2>Protokoll Nr. ${a.nr||''}${a.firma?' – '+esc(a.firma):''}</h2><button class="btn" id="prX">Schließen</button></div><div class="sb">
+  <div class="loc" style="margin-bottom:8px">${pstPill(a.status)}<span class="hint" style="flex:1">${a.versendetAm?'versendet am '+new Date(a.versendetAm).toLocaleString('de-DE'):a.erstelltVon?'angelegt von '+esc(a.erstelltVon):''}</span></div>
+  ${ro?'<div class="note">Dieses Protokoll wurde bereits versendet. Änderungen setzen den Status auf „Entwurf“ zurück.</div>':''}
+  <div class="box"><div class="two"><div class="f"><label for="prT">Art des Protokolls</label><select id="prT" data-a="titel">${PTIT.map(t=>`<option ${a.titel===t?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div class="f"><label for="prF">Firma</label><select id="prF" data-a="firma"><option value="">Gesamtprojekt (ohne Firma)</option>${[...new Set([...F,a.firma].filter(Boolean))].map(f=>`<option ${a.firma===f?'selected':''}>${esc(f)}</option>`).join('')}</select></div></div></div>
+  ${PROT_FORM(a,p)}
+  <div class="box"><h3>PDF</h3>
+   <div class="f"><label for="prS">Umfang der Mängel</label><select id="prS"><option value="">Alle Einträge</option><option value="open" ${o.st==='open'?'selected':''}>Nur offene + in Bearbeitung</option><option value="notacc" ${o.st==='notacc'?'selected':''}>Alles außer abgenommen</option></select></div>
+   <div class="radio"><label><input type="checkbox" data-o="plans" ${o.plans!==false?'checked':''}>Pläne mit Pins</label><label><input type="checkbox" data-o="loc" ${o.loc!==false?'checked':''}>Planausschnitt je Mangel</label><label><input type="checkbox" data-o="photos" ${o.photos!==false?'checked':''}>Fotos</label><label><input type="checkbox" data-o="unt" ${o.unt!==false?'checked':''}>Übergabeunterlagen</label></div>
+   <div class="loc" style="flex-wrap:wrap;gap:8px;margin-top:8px"><button class="btn y" id="prPdf">PDF erstellen &amp; speichern</button>${a.pdf?'<button class="btn" id="prDl">PDF öffnen</button>':''}${a.pdf&&!roGuardQuiet()?'<button class="btn" id="prMail">Per E-Mail versenden</button>':''}</div>
+   <p class="hint" id="prH">${a.pdf?'Gespeichertes PDF vom '+new Date(a.pdfAt||0).toLocaleString('de-DE')+'.':'Noch kein PDF gespeichert.'} Mit beiden Unterschriften wird das Protokoll auf „Unterschrieben“ gesetzt.</p></div>
+  <div class="foot" style="padding:0"><button class="btn red" id="prDel">Protokoll löschen</button></div></div>`);
+  S.sheetClose=()=>{closeSheet();renderProtList()};$('#prX').onclick=S.sheetClose;
+  const touch=patch=>{if(a.status==='versendet'||(a.status==='unterschrieben'&&!('sigAG' in patch||'sigAN' in patch)&&!('pdf' in patch)))patch.status='entwurf';return protSave(id,patch)};
+  sh.querySelectorAll('[data-a]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';let t;el.addEventListener(ev,()=>{clearTimeout(t);t=setTimeout(()=>{touch({[el.dataset.a]:el.value});if(el.dataset.a==='firma')openProt(id)},ev==='input'?700:0)})});
+  sh.querySelectorAll('input[name=erg]').forEach(r=>r.onchange=()=>touch({ergebnis:r.value}));
+  sh.querySelectorAll('[data-o]').forEach(c=>c.onchange=()=>protSave(id,{opt:{...(a.opt||{}),[c.dataset.o]:c.checked}}));
+  $('#prS').onchange=()=>protSave(id,{opt:{...(a.opt||{}),st:$('#prS').value}});
+  sh.querySelectorAll('[data-sig]').forEach(b=>b.onclick=()=>signPad(b.dataset.sig,async sid=>{const k=b.dataset.sig,old=a['sig'+k];await protSave(id,{['sig'+k]:sid,['sigAt'+k]:Date.now(),status:'entwurf'});dropAsset(old);openProt(id)},()=>openProt(id)));
+  sh.querySelectorAll('[data-sigx]').forEach(b=>b.onclick=async()=>{const k=b.dataset.sigx,old=a['sig'+k];await protSave(id,{['sig'+k]:null,status:'entwurf'});dropAsset(old);openProt(id)});
   $('#aTp').onclick=pickTeilnehmer;
+  $('#prPdf').onclick=async()=>{const btn=$('#prPdf');btn.disabled=true;await prChain;const op=a.opt||{};
+    const r=await makeReport(a,{title:a.titel||'Abnahmeprotokoll',st:op.st||'',fi:a.firma||'',gw:'',plans:op.plans!==false,loc:op.loc!==false,photos:op.photos!==false,sig:true,unt:op.unt!==false},m=>$('#prH').textContent=m);
+    if(!r){btn.disabled=false;return}
+    try{const old=a.pdf;const pid=await upload(new File([r.blob],r.fname,{type:'application/pdf'}));await protSave(id,{pdf:pid,pdfName:r.fname,pdfAt:Date.now(),status:a.sigAG&&a.sigAN?'unterschrieben':'entwurf'});dropAsset(old);toast('PDF gespeichert');openProt(id)}catch(e){toast(errMsg(e));btn.disabled=false}};
+  if($('#prDl'))$('#prDl').onclick=()=>window.open(blobUrl(a.pdf),'_blank');
+  if($('#prMail'))$('#prMail').onclick=()=>protMail(a);
+  $('#prDel').onclick=async()=>{if(!await ask(`Protokoll Nr. ${a.nr} wirklich löschen? Das gespeicherte PDF und die Unterschriften werden entfernt.`,'Löschen',true))return;
+    try{await colPr().doc(id).delete();[a.pdf,a.sigAG,a.sigAN].forEach(dropAsset);S.prot=S.prot.filter(x=>x.id!==id);S.sheetClose()}catch(e){toast(errMsg(e))}};
+}
+const roGuardQuiet=()=>isNU()||isRO();
+/* Empfänger: Personen der Firma (zuerst), Ansprechpartner/Personen der Auftraggeber- und GU-Firma */
+function mailKandidaten(firma){const p=proj();const out=[],seen=new Set();const add=(name,email,rolle,on)=>{if(!email)return;const k=email.toLowerCase();if(seen.has(k))return;seen.add(k);out.push({name,email,rolle,aktiv:on})};
+  const st=S.stamm||[];const fr=n=>st.find(x=>x.typ==='firma'&&x.name===n);
+  if(firma){const f=fr(firma);if(f)add(f.name,f.email,'Firma',!f.ansprechpartner);personen().filter(x=>x.firma===firma).forEach(x=>add(x.name,x.email,x.funktion||firma,f&&f.ansprechpartner?x.name===f.ansprechpartner:true))}
+  [p.ag,p.an].filter(Boolean).forEach(n=>{const f=fr(n);if(f)add(f.name,f.email,'Firma',false);personen().filter(x=>x.firma===n).forEach(x=>add(x.name,x.email,x.funktion||n,false))});
+  personen().forEach(x=>add(x.name,x.email,x.funktion||x.firma||'',false));return out}
+function protMail(a){const p=proj();const K=mailKandidaten(a.firma);
+  const txt=`Guten Tag,\n\nanbei erhalten Sie das ${a.titel||'Protokoll'} Nr. ${a.nr}${a.datum?' vom '+fmtD(a.datum):''} zum Bauvorhaben ${pTitle(p)}${a.firma?' für die Firma '+a.firma:''}.\n\nDas PDF können Sie über den folgenden Link öffnen.\n\nMit freundlichen Grüßen\n${ME().name||''}`;
+  const b=dlg(`<p><b>Protokoll per E-Mail versenden</b></p>
+   <div style="max-height:30vh;overflow:auto">${K.length?K.map((x,i)=>`<label class="ck" style="margin:6px 0"><input type="checkbox" data-k="${i}" ${x.aktiv?'checked':''}> <span>${esc(x.name)}<br><small class="hint">${esc(x.email)}${x.rolle?' · '+esc(x.rolle):''}</small></span></label>`).join(''):'<p class="hint">In den Stammdaten ist noch keine passende E-Mail-Adresse hinterlegt.</p>'}</div>
+   <div class="f"><label for="pmX">Weitere Empfänger (E-Mail, durch Komma getrennt)</label><input id="pmX" type="text" inputmode="email"></div>
+   <div class="f"><label for="pmB">Betreff</label><input id="pmB" value="${esc(`${a.titel||'Protokoll'} Nr. ${a.nr} – ${pTitle(p)}${a.firma?' – '+a.firma:''}`)}"></div>
+   <div class="f"><label for="pmT">Text</label><textarea id="pmT" rows="7">${esc(txt)}</textarea></div>
+   <p class="hint">Der Link zum PDF wird automatisch angehängt. Jeder Empfänger erhält eine eigene Mail.</p>
+   <div class="acts"><button class="btn" data-a="0">Abbrechen</button><button class="btn" data-a="1">In Postausgang legen</button><button class="btn y" data-a="2">Jetzt senden</button></div>`);
+  b.onclick=async e=>{const x=e.target.closest('[data-a]');if(!x)return;if(x.dataset.a==='0'){closeDlg();return}
+    const an=K.filter((_,i)=>b.querySelector(`[data-k="${i}"]`).checked).map(y=>({name:y.name,email:y.email,rolle:y.rolle}));
+    $('#pmX').value.split(/[,;\s]+/).map(y=>y.trim()).filter(y=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(y)).forEach(y=>{if(!an.some(z=>z.email.toLowerCase()===y.toLowerCase()))an.push({name:y,email:y,rolle:'weiterer Empfänger'})});
+    if(!an.length){toast('Bitte mindestens einen Empfänger wählen');return}
+    const d={status:'entwurf',anlass:'protokoll',protokollId:a.id,anhang:a.pdf,an,betreff:$('#pmB').value.trim(),text:$('#pmT').value,created:Date.now(),erstelltVon:ME().name||ME().email||''};
+    x.disabled=true;try{const ref=pRef().collection('mails').doc();await ref.set(d);closeDlg();
+      if(x.dataset.a==='2'){await sendMail(ref.id,an.length)}else toast('In den Postausgang gelegt');poCount()}catch(err){x.disabled=false;toast(errMsg(err))}}}
+async function sendMail(id,n){const pb=window.__pb;try{const r=await pb.send(`/api/ba/mail/${id}/send`,{method:'POST'});toast(`Mail an ${r.gesendet} Empfänger gesendet`);return true}catch(e){toast((e.response&&e.response.message)||e.message||'Versand fehlgeschlagen',7000);return false}}
+
+/* ---------- Postausgang: vorbereitete Mails erst nach Freigabe senden ---------- */
+async function poCount(){const el=$('#poN');if(!el||!window.__pb)return;try{const r=await window.__pb.collection('docs').getList(1,1,{filter:'kind="mail" && data.status="entwurf"'});el.textContent=r.totalItems?` (${r.totalItems})`:''}catch(e){}}
+async function openPost(){const pb=window.__pb;
+  openSheet(`<div class="sh"><h2>Postausgang</h2><button class="btn" id="poX">Schließen</button></div><div class="sb"><div class="chips" style="margin-bottom:8px"><button class="chip ${S.poHist?'':'on'}" data-ph="0">Zu senden</button><button class="chip ${S.poHist?'on':''}" data-ph="1">Gesendet</button></div><div id="poB"><p class="hint">Wird geladen …</p></div></div>`);
+  S.sheetClose=()=>{closeSheet();poCount()};$('#poX').onclick=S.sheetClose;
+  document.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{S.poHist=b.dataset.ph==='1';openPost()});
+  let L;try{L=await pb.collection('docs').getFullList({filter:S.poHist?'kind="mail" && data.status="gesendet"':'kind="mail" && data.status="entwurf"',sort:'-updated',batch:200})}catch(e){$('#poB').innerHTML='<p class="hint">Postausgang konnte nicht geladen werden.</p>';return}
+  if(S.poHist)L=L.slice(0,100);
+  const PT=Object.fromEntries(S.projects.map(p=>[p.id,pTitle(p)]));const AN={zuweisung:'Zuweisung',status:'Statusänderung',frist7:'Frist in 7 Tagen',frist0:'Frist heute',protokoll:'Protokoll'};
+  const box=$('#poB');
+  if(!L.length){box.innerHTML=`<p class="hint">${S.poHist?'Noch keine gesendeten Mails.':'Keine Mails zum Senden. Entwürfe entstehen automatisch bei Zuweisung einer Person, bei Statusänderungen und vor Fristablauf – gesendet wird erst nach deiner Freigabe.'}</p>`;return}
+  box.innerHTML=(S.poHist?'':`<div class="loc" style="margin-bottom:8px"><span class="hint" style="flex:1">${L.length} Mail${L.length>1?'s':''} warten auf Freigabe</span><button class="btn y" id="poAll">Alle senden</button></div>`)+L.map(r=>{const d=r.data||{};return `<div class="box" data-m="${esc(r.id)}"><div class="loc"><b style="flex:1">${esc(d.betreff||'(ohne Betreff)')}</b><span class="pill">${esc(AN[d.anlass]||d.anlass||'')}</span></div>
+   <p class="hint" style="margin:2px 0 6px">${esc(PT[r.project]||'')}${S.poHist?` · gesendet ${d.gesendetAm?new Date(d.gesendetAm).toLocaleString('de-DE'):''}${d.gesendetVon?' von '+esc(d.gesendetVon):''} an ${esc((d.gesendetAn||[]).join(', '))}`:` · vorbereitet ${new Date(d.created||Date.parse(r.created)).toLocaleString('de-DE')}`}</p>
+   ${S.poHist?'':`<div>${(d.an||[]).map((x,i)=>`<label class="ck" style="margin:4px 0"><input type="checkbox" data-r="${i}" ${x.aktiv===false?'':'checked'}> <span>${esc(x.name)} &lt;${esc(x.email)}&gt;${x.rolle?' · <small>'+esc(x.rolle)+'</small>':''}</span></label>`).join('')}</div>
+   <details><summary>Text ansehen / ändern</summary><div class="f"><input data-b value="${esc(d.betreff||'')}"></div><textarea data-t rows="8">${esc(d.text||'')}</textarea></details>
+   <div class="loc" style="gap:8px;margin-top:8px"><button class="btn red" data-x>Verwerfen</button><span style="flex:1"></span><button class="btn y" data-s>Senden</button></div>`}</div>`}).join('');
+  if(S.poHist)return;
+  const save=async(el,r)=>{const d={...(r.data||{})};d.an=(d.an||[]).map((x,i)=>({...x,aktiv:el.querySelector(`[data-r="${i}"]`).checked}));d.betreff=el.querySelector('[data-b]').value;d.text=el.querySelector('[data-t]').value;await pb.collection('docs').update(r.id,{data:d});r.data=d};
+  const one=async(el,r)=>{try{await save(el,r)}catch(e){toast(errMsg(e));return false}if(!(r.data.an||[]).some(x=>x.aktiv!==false)){toast('Keine Empfänger ausgewählt');return false}const ok=await sendMail(r.id);if(ok)el.remove();return ok};
+  box.querySelectorAll('[data-m]').forEach(el=>{const r=L.find(x=>x.id===el.dataset.m);
+    el.querySelector('[data-s]').onclick=async e=>{e.target.disabled=true;if(!await one(el,r))e.target.disabled=false;poCount()};
+    el.querySelector('[data-x]').onclick=async()=>{if(!await ask('Diese Mail verwerfen? Sie wird nicht gesendet.','Verwerfen',true))return;try{await pb.collection('docs').delete(r.id);el.remove();poCount()}catch(e){toast(errMsg(e))}}});
+  $('#poAll').onclick=async()=>{if(!await ask(`Alle ${box.querySelectorAll('[data-m]').length} Mails jetzt senden?`,'Alle senden'))return;for(const el of [...box.querySelectorAll('[data-m]')]){const r=L.find(x=>x.id===el.dataset.m);if(!await one(el,r))break}poCount()};
 }
 /* Uhrzeit Beginn/Ende in 15-Minuten-Schritten */
 function zeitOpts(v){const o=['<option value="">–</option>'];for(let m=6*60;m<=21*60;m+=15){const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');o.push(`<option ${v===t?'selected':''}>${t}</option>`)}if(v&&!o.some(x=>x.includes('>'+v+'<')))o.push(`<option selected>${esc(v)}</option>`);return o.join('')}
@@ -752,16 +865,16 @@ function pickTeilnehmer(){const ta=$('#aT');const have=new Set(ta.value.split('\
 let abnChain=Promise.resolve();
 function saveAbn(patch){abnChain=abnChain.then(()=>pRef().update({abn:patch})).catch(e=>toast(errMsg(e)));return abnChain}
 function renderSummary(){const el=$('#sum');if(!el)return;const c=counts(S.defects);el.innerHTML=`<div class="stat">${ST.map(([k,l])=>`<div><b style="color:var(--s-${k})">${c[k]||0}</b><span>${l}</span></div>`).join('')}</div>${barHtml(c)}<div class="leg">${c.total} Einträge gesamt${c.late?` · <span class="late">${c.late} überfällig</span>`:''}</div>`}
-function signPad(k){
+function signPad(k,onSave,onCancel){
   openSheet(`<div class="sh"><h2>Unterschrift ${k==='AG'?'Auftraggeber':'Auftragnehmer'}</h2><button class="btn" id="spX">Abbrechen</button></div><div class="sb"><canvas class="pad" id="pad"></canvas><div class="foot" style="padding:0"><button class="btn" id="spC">Leeren</button><button class="btn y" id="spOk">Übernehmen</button></div></div>`);
-  S.sheetClose=closeSheet;$('#spX').onclick=closeSheet;
+  const cancel=()=>{if(onCancel)onCancel();else closeSheet()};S.sheetClose=cancel;$('#spX').onclick=cancel;
   const c=$('#pad');const r=c.getBoundingClientRect();const dpr=2;c.width=r.width*dpr;c.height=r.height*dpr;const x=c.getContext('2d');x.lineWidth=2.6*dpr;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#0b1a3a';let dn=false,any=false,last;
   const pt=e=>{const b=c.getBoundingClientRect();return [(e.clientX-b.left)*dpr,(e.clientY-b.top)*dpr]};
   c.onpointerdown=e=>{dn=true;any=true;last=pt(e);c.setPointerCapture(e.pointerId)};
   c.onpointermove=e=>{if(!dn)return;const p=pt(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();last=p};
   c.onpointerup=c.onpointercancel=()=>dn=false;
   $('#spC').onclick=()=>{x.clearRect(0,0,c.width,c.height);any=false};
-  $('#spOk').onclick=async()=>{if(!any){toast('Bitte zuerst unterschreiben');return}$('#spOk').disabled=true;try{const old=(proj().abn||{})['sig'+k];const id=await upload(await toBlob(c,'image/png'));await saveAbn({['sig'+k]:id,['sigAt'+k]:Date.now()});dropAsset(old);closeSheet();renderTab();toast('Unterschrift gespeichert')}catch(e){toast(errMsg(e));$('#spOk').disabled=false}};
+  $('#spOk').onclick=async()=>{if(!any){toast('Bitte zuerst unterschreiben');return}$('#spOk').disabled=true;try{const id=await upload(await toBlob(c,'image/png'));if(onSave){await onSave(id)}else{const old=(proj().abn||{})['sig'+k];await saveAbn({['sig'+k]:id,['sigAt'+k]:Date.now()});dropAsset(old);closeSheet();renderTab()}toast('Unterschrift gespeichert')}catch(e){toast(errMsg(e));$('#spOk').disabled=false}};
 }
 
 /* ---------- PDF ---------- */
@@ -769,11 +882,10 @@ async function bmToJpeg(bm,max,q=.78){const r=await downscale(bm,max,q);return {
 function drawPin(x,px,py,r,nr,st){const c=SRGB[st]||SRGB.offen;x.save();x.translate(px,py);x.fillStyle=`rgb(${c})`;x.strokeStyle='#fff';x.lineWidth=r*.22;x.beginPath();x.arc(0,-r*1.35,r,Math.PI*.78,Math.PI*2.22);x.lineTo(0,0);x.closePath();x.shadowColor='rgba(0,0,0,.4)';x.shadowBlur=r*.4;x.fill();x.shadowBlur=0;x.stroke();x.fillStyle='#fff';x.font=`bold ${r*1.05}px Helvetica,Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(String(nr),0,-r*1.33);x.restore()}
 async function planCanvas(pl,ds,max){const bm=await getImg(pl.assetId);const sc=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);const r=Math.max(14,Math.max(c.width,c.height)/60);ds.filter(d=>d.planId===pl.id&&d.x!=null).forEach(d=>drawPin(x,d.x*c.width,d.y*c.height,r,d.nr,d.status));return c}
 function cropAround(pc,d){const s=Math.round(Math.max(pc.width,pc.height)*.22);const cx=d.x*pc.width,cy=d.y*pc.height-s*.08;const sx=Math.max(0,Math.min(pc.width-s,cx-s/2)),sy=Math.max(0,Math.min(pc.height-s,cy-s/2));const c=document.createElement('canvas');c.width=c.height=Math.min(600,s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(pc,sx,sy,s,s,0,0,c.width,c.height);x.strokeStyle='#ffd400';x.lineWidth=6;x.strokeRect(3,3,c.width-6,c.height-6);return {url:c.toDataURL('image/jpeg',.8),w:c.width,h:c.height}}
-async function makeReport(){
-  const btn=$('#mk');const p=proj();const a=p.abn||{};
-  const o={title:$('#rT').value,st:$('#rS').value,fi:$('#rF').value,gw:$('#rG').value,plans:$('#rP').checked,loc:$('#rL').checked,photos:$('#rB').checked,sig:$('#rU').checked,unt:$('#rN').checked};
+/* PDF für ein Protokoll a mit Optionen o erzeugen; gibt {blob,fname} zurück */
+async function makeReport(a,o,say=()=>{}){
+  const p=proj();
   const ds=S.defects.filter(d=>(!o.st||(o.st==='open'?(d.status==='offen'||d.status==='arbeit'):d.status!=='abgenommen'))&&(!o.fi||d.firma===o.fi)&&(!o.gw||d.gewerk===o.gw)).sort((x,y)=>x.nr-y.nr);
-  btn.disabled=true;const h=$('#mkh');const say=m=>{h.textContent=m};
   try{
     say('Bibliothek wird geladen …');await loadScript(JSPDF);const {jsPDF}=window.jspdf;
     const doc=new jsPDF({unit:'mm',format:'a4',compress:true});const M=15;let W=210,H=297,y=0;
@@ -788,7 +900,7 @@ async function makeReport(){
     dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,34,'F');doc.setFillColor(255,212,0);doc.rect(0,34,W,2,'F');
     font(22,1,255);doc.text(o.title,M,18);font(10.5,0,[210,214,218]);doc.text(doc.splitTextToSize([p.adresse,p.name].filter(Boolean).join(' – '),W-2*M)[0],M,27);y=48;
     hl('Projekt');kv('Adresse',p.adresse);kv('Vorhaben',p.name);kv('Projektnummer',p.nr);kv('Auftraggeber',p.ag);kv('Auftragnehmer',p.an);kv('Bauleitung',p.bl);y+=3;
-    hl('Termin');kv('Art',a.art);kv('Datum',[fmtD(a.datum),zeitText(a)].filter(Boolean).join(', '));kv('Ort / Bereich',a.ort);kv('Teilnehmer',a.teilnehmer);
+    hl(a.datum||a.art?'Termin':'Umfang');if(o.fi)kv('Abnahme der Leistung',o.fi);kv('Art',a.art);kv('Datum',[fmtD(a.datum),zeitText(a)].filter(Boolean).join(', '));kv('Ort / Bereich',a.ort);kv('Teilnehmer',a.teilnehmer);
     const scope=[o.fi&&'Firma: '+o.fi,o.gw&&'Gewerk: '+o.gw,o.st==='open'?'nur offene Punkte':o.st==='notacc'?'ohne abgenommene Punkte':''].filter(Boolean).join(', ');kv('Umfang',scope||'alle erfassten Punkte');y+=3;
     hl('Zusammenfassung');const c=counts(ds);need(22);const bw=(W-2*M-9)/4;ST.forEach(([k,l],i)=>{const bx=M+i*(bw+3);doc.setFillColor(...SRGB[k]);doc.roundedRect(bx,y,bw,17,2,2,'F');font(17,1,255);doc.text(String(c[k]||0),bx+4,y+8.5);font(8.5,0,255);doc.text(l,bx+4,y+14)});y+=23;
     font(10,0);doc.text(`${c.total} Einträge${c.late?`, davon ${c.late} mit überschrittener Frist`:''}.`,M,y);y+=7;
@@ -822,25 +934,24 @@ async function makeReport(){
       doc.setFillColor(...(SRGB[d.status]||SRGB.offen));{const top=doc.getNumberOfPages()===pg0?y0-4:20;doc.rect(M,top,1.6,Math.max(4,y-top-1),'F')}
       doc.setDrawColor(215);doc.setLineWidth(.2);doc.line(M,y+1,W-M,y+1);y+=6}
     /* Übergabeunterlagen */
-    if(o.unt&&S.unt.length){const uc=uCounts(S.unt),uo=S.unt.filter(uOpen).sort((x,y)=>(x.nr||0)-(y.nr||0));y+=4;hl('Übergabeunterlagen');
+    if(o.unt&&S.unt.some(u=>!o.fi||u.firma===o.fi)){const UL=S.unt.filter(u=>!o.fi||u.firma===o.fi);const uc=uCounts(UL),uo=UL.filter(uOpen).sort((x,y)=>(x.nr||0)-(y.nr||0));y+=4;hl('Übergabeunterlagen'+(o.fi?' – '+o.fi:''));
       font(10,0);doc.text(`${uc.geprueft||0} von ${uc.req} erforderlichen Unterlagen geprüft${uo.length?`, ${uc.fehlt||0} fehlen, ${uc.erhalten||0} noch nicht geprüft`:''}.`,M,y);y+=7;
       if(!uo.length){font(10,0,90);doc.text('Alle erforderlichen Unterlagen liegen geprüft vor.',M,y);y+=7}
       for(const u of uo){font(10,0);const tl=doc.splitTextToSize(`${u.nr}  ${u.titel||''}${u.sicher?'  (sicherheitsrelevant)':''}${u.bemerkung?' – '+u.bemerkung:''}`,W-2*M-36);need(tl.length*4.8+2);doc.text(tl,M,y);
         const sl=USTL[u.status]||u.status;font(8.5,1,255);const tw=doc.getTextWidth(sl)+6;doc.setFillColor(...URGB[u.status]);doc.roundedRect(W-M-tw,y-3.6,tw,5.6,1.4,1.4,'F');doc.text(sl,W-M-tw+3,y+.4);y+=tl.length*4.8+2}
       y+=4}
     /* signatures */
-    if(o.sig){need(70);hl('Unterschriften');const sw=(W-2*M-10)/2;const sig=[['AG','Auftraggeber',p.ag],['AN','Auftragnehmer',p.an]];
+    if(o.sig){need(70);hl('Unterschriften');const sw=(W-2*M-10)/2;const sig=[['AG','Auftraggeber',p.ag],['AN','Auftragnehmer',o.fi||p.an]];
       for(let i=0;i<2;i++){const [k,l,n]=sig[i];const bx=M+i*(sw+10);const id=a['sig'+k];if(id){try{const bm=await getImg(id);const cc=document.createElement('canvas');cc.width=bm.width;cc.height=bm.height;const xx=cc.getContext('2d');xx.fillStyle='#fff';xx.fillRect(0,0,cc.width,cc.height);xx.drawImage(bm,0,0);const s=Math.min(sw/cc.width,26/cc.height);doc.addImage(cc.toDataURL('image/jpeg',.9),'JPEG',bx,y,cc.width*s,cc.height*s)}catch(e){}}
         doc.setDrawColor(31,35,40);doc.setLineWidth(.4);doc.line(bx,y+28,bx+sw,y+28);font(9,1);doc.text(l+(n?' – '+n:''),bx,y+33,{maxWidth:sw});font(9,0,90);doc.text([a['name'+k]||'Name',[a.ort,fmtD(a.datum)].filter(Boolean).join(', ')].filter(Boolean),bx,y+38,{maxWidth:sw})}
       y+=46}
     /* footer */
     const n=doc.getNumberOfPages();const stamp=new Date().toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
     for(let i=1;i<=n;i++){doc.setPage(i);dims();font(7.5,0,120);doc.text(`Erstellt am ${stamp}`,M,H-7);doc.text(`Seite ${i} von ${n}`,W-M,H-7,{align:'right'})}
-    const fname=`${o.title}_${String(pTitle(p)).replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,60)}_${(a.datum||today())}.pdf`;
+    const fname=`${o.title}${a.nr?'_Nr'+a.nr:''}${o.fi?'_'+o.fi.replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,30):''}_${String(pTitle(p)).replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,50)}_${(a.datum||today())}.pdf`;
     const blob=doc.output('blob');say(`PDF fertig (${(blob.size/1048576).toFixed(1)} MB).`);
-    if(!S.downloads){toast('Download ist in dieser Ansicht nicht verfügbar.',6000);return}
-    try{const r=await S.downloads.save({filename:fname,data:blob});if(r.status==='saved')toast('PDF gespeichert')}catch(e){if(e.code==='host_unavailable')toast('Datei konnte nicht gespeichert werden.',6000);else if(e.code!=='declined')toast('Download fehlgeschlagen ('+e.code+')',5000)}
-  }catch(e){toast('PDF fehlgeschlagen: '+(e.message||e),6000);say('Fehler beim Erstellen.')}finally{btn.disabled=false}
+    return {blob,fname};
+  }catch(e){toast('PDF fehlgeschlagen: '+(e.message||e),6000);say('Fehler beim Erstellen.');return null}
 }
 
 /* ---------- annotation ---------- */
@@ -901,6 +1012,10 @@ function initDict(d){if(!d)return;S.dict=d;
 
 /* ---------- deadlines ---------- */
 const isDue=d=>d.frist&&(d.status==='offen'||d.status==='arbeit');
+/* „Meine“: zuständige Person (Stammdaten-Person mit meiner E-Mail oder meinem Namen) oder von mir angelegt; Nachunternehmer: alle ihrer Firma */
+const isMine=d=>{if(isNU())return true;const me=ME(),em=(me.email||'').toLowerCase(),nm=(me.name||'').toLowerCase();
+  if(d.erstelltVonId&&d.erstelltVonId===me.id)return true;if(!d.person)return false;const pr=personen().find(x=>x.name===d.person);
+  return d.person.toLowerCase()===nm||!!(pr&&pr.email&&pr.email.toLowerCase()===em)};
 async function loadDue(){const out=[];await Promise.all(S.projects.map(async p=>{const s=await S.colP.doc(p.id).collection('defects').get();s.docs.forEach(x=>{const d={id:x.id,...x.data()};if(isDue(d))out.push({...d,pid:p.id,pname:pTitle(p)})})}));out.sort((a,b)=>a.frist.localeCompare(b.frist));S.due=out;S.dueAt=Date.now();return out}
 function dueGroups(L){const t=today(),w=addDays(7);return [['Überfällig',L.filter(d=>d.frist<t)],['Heute fällig',L.filter(d=>d.frist===t)],['In den nächsten 7 Tagen',L.filter(d=>d.frist>t&&d.frist<=w)],['Später',L.filter(d=>d.frist>w)]]}
 function renderDueBox(){const el=$('#dueBox');if(!el||!S.due)return;const g=dueGroups(S.due);const late=g[0][1].length,soon=g[1][1].length+g[2][1].length;
@@ -911,10 +1026,14 @@ async function openDue(){
   S.sheetClose=closeSheet;$('#duX').onclick=closeSheet;
   let L;try{L=await loadDue()}catch(e){$('#duB').innerHTML='<p class="hint">Fristen konnten nicht geladen werden.</p>';return}
   renderDueBox();const box=$('#duB');if(!box)return;
+  if(S.dueMine==null)S.dueMine=!isAdmin();const all=L;L=S.dueMine?all.filter(isMine):all;
+  const tog=`<div class="chips" style="margin-bottom:8px"><button class="chip ${S.dueMine?'on':''}" data-dm="1">Meine Fristen</button><button class="chip ${S.dueMine?'':'on'}" data-dm="0">Alle (${all.length})</button></div>`;
+  const wire=()=>box.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>{S.dueMine=b.dataset.dm==='1';openDue()});
+  if(!L.length&&all.length){box.innerHTML=tog+'<p class="hint">Dir sind keine offenen Mängel mit Frist zugeordnet. „Meine“ sind Mängel, bei denen du als zuständige Person eingetragen bist oder die du angelegt hast.</p>';wire();return}
   if(!L.length){box.innerHTML='<p class="hint">Keine offenen Mängel mit Frist. Fristen setzt du im Mangel unter „Frist zur Beseitigung“.</p>';return}
-  box.innerHTML=`<div class="loc"><span class="hint" style="flex:1">${L.length} offene Mängel mit Frist in allen Projekten</span><button class="btn y" id="duIcs">Alle → Kalender</button></div><p class="hint">Der Kalender-Export legt je Frist einen Termin mit Erinnerung am Vortag und am Fälligkeitstag (jeweils 8:00 Uhr) an. Erneut exportieren aktualisiert die Termine.</p>`+
+  box.innerHTML=tog+`<div class="loc"><span class="hint" style="flex:1">${L.length} offene Mängel mit Frist${S.dueMine?' (meine)':' in allen Projekten'}</span><button class="btn y" id="duIcs">Alle → Kalender</button></div><p class="hint">Der Kalender-Export legt je Frist einen Termin mit Erinnerung am Vortag und am Fälligkeitstag (jeweils 8:00 Uhr) an. Erneut exportieren aktualisiert die Termine.</p>`+
   dueGroups(L).filter(([,a])=>a.length).map(([h,a])=>`<div class="dg"><h3 class="${h==='Überfällig'?'late':''}">${h} (${a.length})</h3>${a.map(d=>`<button class="dr" data-pid="${esc(d.pid)}" data-id="${esc(d.id)}"><span><b>#${esc(d.nr)} ${esc(d.titel||'(ohne Bezeichnung)')}</b><small>${esc([d.pname,d.gewerk,d.firma].filter(Boolean).join(' · '))}</small></span><span class="${d.frist<today()?'late':''}">${esc(fmtD(d.frist))}</span></button>`).join('')}</div>`).join('');
-  $('#duIcs').onclick=()=>saveIcs(L,'Fristen-alle-Projekte');
+  wire();$('#duIcs').onclick=()=>saveIcs(L,S.dueMine?'Meine-Fristen':'Fristen-alle-Projekte');
   box.querySelectorAll('.dr').forEach(b=>b.onclick=()=>{const {pid,id}=b.dataset;closeSheet();openProject(pid);S.tab='list';renderProject();let n=0;const tryOpen=()=>{const d=S.defects.find(x=>x.id===id);if(d)openDefect(id);else if(n++<20)setTimeout(tryOpen,150)};tryOpen()});
 }
 const icsEsc=v=>String(v??'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
@@ -1015,7 +1134,7 @@ function openStamm(tab){if(tab)S.stTab=tab;S.stTab=S.stTab||'firma';S.stQ=S.stQ|
   <div id="sB"></div></div>`);
   S.sheetClose=closeSheet;$('#stX').onclick=closeSheet;$('#stNew').onclick=()=>stammForm(null,S.stTab);
   $('#stQ').oninput=e=>{S.stQ=e.target.value;renderStamm()};renderStamm()}
-const stHay=x=>[x.name,x.typ==='gewerk'?'gewerk':'',x.gewerk,x.ansprechpartner,x.funktion,x.firma,x.adresse,x.email,x.telefon,x.notiz].join(' ').toLowerCase();
+const stHay=x=>[x.name,x.kategorie,x.typ==='gewerk'?'gewerk':'',x.gewerk,x.ansprechpartner,x.funktion,x.firma,x.adresse,x.email,x.telefon,x.notiz].join(' ').toLowerCase();
 function renderStamm(){const box=$('#sB');if(!box)return;
   const words=(S.stQ||'').toLowerCase().split(/\s+/).filter(Boolean),hit=x=>words.every(w=>stHay(x).includes(w));
   const all={firma:firmen(),person:personen(),gewerk:[...gewerkeStamm(),...stdOnly().map(g=>({id:'',typ:'gewerk',name:g,std:true}))]},tab=S.stTab;
@@ -1026,7 +1145,7 @@ function renderStamm(){const box=$('#sB');if(!box)return;
   const L=all[tab].filter(hit);$('#stC').textContent=words.length?`${L.length} Treffer`:`${L.length} ${LBL[tab][2]}`;
   const nF=g=>firmen().filter(f=>f.gewerk===g).length;
   box.innerHTML=L.map(x=>tab==='firma'
-    ?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.gewerk?`<span class="pill">${esc(x.gewerk)}</span>`:''}<small>${esc([x.ansprechpartner,x.adresse].filter(Boolean).join(' · '))}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
+    ?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.kategorie?`<span class="pill">${esc(x.kategorie.split(' /')[0])}</span>`:''}${x.gewerk?`<span class="pill">${esc(x.gewerk)}</span>`:''}<small>${esc([x.ansprechpartner,x.adresse].filter(Boolean).join(' · '))}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
     :tab==='person'?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.funktion?`<span class="pill">${esc(x.funktion)}</span>`:''}<small>${esc(x.firma||'')}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
     :x.std?`<div class="dr" style="cursor:default"><span><b>${esc(x.name)}</b><span class="pill">Standard</span><small>${nF(x.name)?nF(x.name)+(nF(x.name)===1?' Firma':' Firmen'):'noch keine Firma'}</small></span><span></span></div>`:`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="pill">eigenes</span><small>${nF(x.name)?nF(x.name)+(nF(x.name)===1?' Firma':' Firmen'):'noch keine Firma'}${x.notiz?' · '+esc(x.notiz):''}</small></span><span>›</span></button>`).join('')
     ||(tab==='gewerk'&&!all.gewerk.length?`<div class="empty"><h2>Noch keine eigene Gewerkeliste</h2><p>Bis dahin gilt die Standardliste mit ${GEW.length} Gewerken (${esc([...GEW].sort(deCmp).slice(0,6).join(', '))} …). Übernimm sie, um Gewerke zu ergänzen, umzubenennen oder zu löschen.</p><button class="btn y" id="gwSeed">Standardliste übernehmen</button></div>`
@@ -1045,11 +1164,14 @@ function gewerkForm(x,n){
     $('#sfOk').disabled=true;try{if(n)await S.colS.doc().set({...v,created:Date.now()});else await S.colS.doc(x.id).update(v);toast('Gespeichert');openStamm('gewerk')}catch(e){toast(errMsg(e));$('#sfOk').disabled=false}};
   if($('#sfDel'))$('#sfDel').onclick=async()=>{if(!await ask(`Gewerk „${x.name}“ löschen? Bestehende Mängel und Firmen behalten die Bezeichnung.`,'Löschen',true))return;try{await S.colS.doc(x.id).delete();toast('Gelöscht');openStamm('gewerk')}catch(e){toast(errMsg(e))}};
 }
+const KAT=['Bauherr / Auftraggeber','Generalunternehmer / GÜ','Nachunternehmer / Handwerker','Planer / Fachplaner','Sonstige'];
+const firmenKat=k=>{const all=firmen(),m=all.filter(f=>f.kategorie===k);return {list:m.length?m:all,fallback:!m.length}};
 const FUNK=['Bauherr','Auftraggeber','Bauleitung','Projektleitung','Architekt','Fachplaner','Sachverständiger','Objektverwaltung','Ansprechpartner Firma'];
 function stammForm(x,typ){const n=!x;x=x||{typ,name:''};const fi=typ==='firma',ge=typ==='gewerk';
   if(ge)return gewerkForm(x,n);
   openSheet(`<div class="sh"><h2>${n?(fi?'Neue Firma':'Neue Person'):esc(x.name)}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
   <div class="f"><label for="sfN">${fi?'Firmenname *':'Name *'}</label><input id="sfN" value="${esc(x.name)}" placeholder="${fi?'z. B. Malerbetrieb Müller GmbH':'z. B. Max Mustermann'}"></div>
+  ${fi?`<div class="f"><label for="sfK">Kategorie</label><select id="sfK"><option value="">– bitte wählen –</option>${KAT.map(k=>`<option ${x.kategorie===k?'selected':''}>${k}</option>`).join('')}</select></div>`:''}
   ${fi?`<div class="two"><div class="f"><label for="sfG">Gewerk</label>${selHtml('sfG',x.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– kein Gewerk –'})}</div><div class="f"><label for="sfA">Ansprechpartner</label>${selHtml('sfA',x.ansprechpartner,personen().sort((a,b)=>((b.firma&&b.firma===x.name)-(a.firma&&a.firma===x.name))||deCmp(a.name,b.name)).map(pOpt),{ph:'– keine Person –'})}</div></div>`
      :`<div class="two"><div class="f"><label for="sfR">Funktion</label><input id="sfR" list="sfRl" value="${esc(x.funktion)}"><datalist id="sfRl">${FUNK.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div><div class="f"><label for="sfFi">Firma</label><input id="sfFi" list="sfFl" value="${esc(x.firma)}"><datalist id="sfFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist></div></div>`}
   <div class="two"><div class="f"><label for="sfE">E-Mail</label><input id="sfE" type="email" value="${esc(x.email)}"></div><div class="f"><label for="sfT">Telefon</label><input id="sfT" type="tel" value="${esc(x.telefon)}"></div></div>
@@ -1059,7 +1181,7 @@ function stammForm(x,typ){const n=!x;x=x||{typ,name:''};const fi=typ==='firma',g
   </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="sfDel">Löschen</button>'}<button class="btn y" id="sfOk">${n?'Anlegen':'Speichern'}</button></div>`);
   S.sheetClose=closeSheet;$('#sfX').onclick=()=>openStamm();selWire('sfA');
   $('#sfOk').onclick=async()=>{const v={typ,name:$('#sfN').value.trim(),email:$('#sfE').value.trim(),telefon:$('#sfT').value.trim(),notiz:$('#sfNo').value.trim()};if(fi)v.adresse=$('#sfAd').value.trim();
-    if(fi){v.gewerk=$('#sfG').value.trim();v.ansprechpartner=selVal('sfA')}else{v.funktion=$('#sfR').value.trim();v.firma=$('#sfFi').value.trim()}
+    if(fi){v.gewerk=$('#sfG').value.trim();v.ansprechpartner=selVal('sfA');v.kategorie=$('#sfK').value}else{v.funktion=$('#sfR').value.trim();v.firma=$('#sfFi').value.trim()}
     if(!v.name){toast('Bitte einen Namen eingeben');return}
     if(S.stamm.some(y=>y.typ===typ&&y.id!==x.id&&y.name.toLowerCase()===v.name.toLowerCase())){toast(`„${v.name}“ gibt es schon`);return}
     $('#sfOk').disabled=true;try{if(n)await S.colS.doc().set({...v,created:Date.now()});else await S.colS.doc(x.id).update(v);toast('Gespeichert');openStamm(typ)}catch(e){toast(errMsg(e));$('#sfOk').disabled=false}};

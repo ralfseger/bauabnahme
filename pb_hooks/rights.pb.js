@@ -16,7 +16,7 @@ onRecordCreateRequest((e) => {
   if (role === "admin") return e.next();
   if (role !== "mitarbeiter") throw new ForbiddenError("Keine Berechtigung zum Anlegen.");
   if (k === "template" || k === "stamm") return e.next();
-  if ((k === "plan" || k === "defect" || k === "unterlage") && L.inProject(e.auth, e.record.getString("project"))) return e.next();
+  if ((k === "plan" || k === "defect" || k === "unterlage" || k === "protokoll" || k === "mail") && L.inProject(e.auth, e.record.getString("project"))) return e.next();
   throw new ForbiddenError("Projekte legt nur der Administrator an.");
 }, "docs");
 
@@ -70,7 +70,7 @@ onRecordDeleteRequest((e) => {
   const L = require(`${__hooks}/rights_lib.js`);
   const role = L.role(e), k = e.record.getString("kind");
   if (role === "admin") return e.next();
-  if (role === "mitarbeiter" && (k === "template" || k === "stamm" || ((k === "plan" || k === "defect" || k === "unterlage") && L.inProject(e.auth, e.record.getString("project"))))) return e.next();
+  if (role === "mitarbeiter" && (k === "template" || k === "stamm" || ((k === "plan" || k === "defect" || k === "unterlage" || k === "protokoll" || k === "mail") && L.inProject(e.auth, e.record.getString("project"))))) return e.next();
   throw new ForbiddenError("Keine Berechtigung zum Löschen.");
 }, "docs");
 

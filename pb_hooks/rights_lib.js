@@ -13,7 +13,7 @@ function derive(r) {
   else if (s[1] === "templates" && s.length === 2) { kind = "template" }
   else if (s[1] === "stammdaten" && s.length === 2) { kind = "stamm" }
   r.set("kind", kind); r.set("project", project);
-  r.set("firma", kind === "defect" ? String(data(r).firma || "").trim() : "");
+  r.set("firma", kind === "defect" || kind === "unterlage" ? String(data(r).firma || "").trim() : "");
 }
 function role(e) { if (e.hasSuperuserAuth && e.hasSuperuserAuth()) return "admin"; return e.auth ? e.auth.getString("role") : "" }
 function inProject(auth, project) {
@@ -21,4 +21,6 @@ function inProject(auth, project) {
   return p === "*" || (project !== "" && p.split(/[\s,]+/).indexOf(project) >= 0);
 }
 const NU_KEYS = ["status", "statusAt", "photos", "rueckmeldung", "rueckmeldungAt", "updated"];
-module.exports = { data, derive, role, inProject, NU_KEYS };
+// Nachunternehmer bei Unterlagen: Dateien hochladen, Eingang, Rückmeldung; Status nur auf „Erhalten“
+const NU_UKEYS = ["dateien", "eingang", "status", "statusAt", "rueckmeldung", "rueckmeldungAt", "updated"];
+module.exports = { data, derive, role, inProject, NU_KEYS, NU_UKEYS };

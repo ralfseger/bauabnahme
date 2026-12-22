@@ -493,6 +493,7 @@ function openDefect(id,init){
     const pl=S.plans.find(p=>p.id===E.planId);
   openSheet(`<div class="sh"><h2>Mangel #${esc(E.nr)}</h2><button class="btn y" id="dOk">Fertig</button></div><div class="sb">
   <div class="seg" id="dSt">${ST.map(([k,l])=>`<button data-s="${k}" class="${E.status===k?'on s-'+k:''}">${l}</button>`).join('')}</div>
+  ${isVorschlagProj()?`<div class="note" style="margin:8px 0">${E.zurueckgenommen?'<b>Diese Änderung wurde zurückgenommen.</b><br>':''}${isAdmin()?`<label class="ck"><input type="checkbox" id="dRg" ${E.rueckgaengig?'checked':''}> <b>Rückgängig machen</b></label><span class="hint" style="display:block;margin-top:4px">Die Änderung wird mit dem nächsten Pull Request zurückgenommen. „Abgenommen“ lässt sie dauerhaft in der App.</span>`:E.rueckgaengig?'Rückgängig machen ist beantragt.':''}${E.ghIssue?`<span class="hint" style="display:block;margin-top:4px">Vorgang ${E.ghIssue} bei Claude${isAdmin()?' · <button class="mini" id="dGh">Jetzt abgleichen</button>':''}</span>`:''}</div>`:''}
   <p class="dmeta">${E.created?`Angelegt ${E.erstelltVon?'von <b>'+esc(E.erstelltVon)+'</b> ':''}am ${esc(new Date(E.created).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}`:''}</p>
   <div class="f"><div class="lrow"><label for="dT">Kurzbezeichnung</label><button class="mini" id="dTpl">Vorlage</button><button class="mini" data-mic="dT" aria-label="Kurzbezeichnung diktieren">🎤</button></div><input id="dT" data-k="titel" value="${esc(E.titel)}" placeholder="z. B. Fliesenfuge gerissen"></div>
   <div class="f"><div class="lrow"><label for="dB">Beschreibung</label><button class="mini" data-mic="dB" aria-label="Beschreibung diktieren">🎤 Diktieren</button></div><textarea id="dB" data-k="beschreibung" placeholder="Was, wo, Umfang …">${esc(E.beschreibung)}</textarea></div>
@@ -514,6 +515,8 @@ function openDefect(id,init){
   S.sheetClose=close;$('#dOk').onclick=close;
   const fillPe=()=>{const pe=$('#dPe');if(!pe)return;const own=personen().filter(x=>E.firma&&x.firma===E.firma),L=own.length?own:personen();
     pe.innerHTML='<option value="">– keine Person –</option>'+L.map(x=>`<option value="${esc(x.name)}" ${E.person===x.name?'selected':''}>${esc(pOpt(x).l)}${x.email?'':' (ohne E-Mail)'}</option>`).join('')+(E.person&&!L.some(x=>x.name===E.person)?`<option selected value="${esc(E.person)}">${esc(E.person)}</option>`:'')};fillPe();
+  if($('#dRg'))$('#dRg').onchange=()=>{E.rueckgaengig=$('#dRg').checked;saveDefect(id,{rueckgaengig:E.rueckgaengig},true);toast(E.rueckgaengig?'Wird beim nächsten Pull Request zurückgenommen':'Rückgängig machen aufgehoben')};
+  if($('#dGh'))$('#dGh').onclick=async()=>{try{const r=await window.__pb.send('/api/ba/vorschlag-sync',{method:'POST'});toast((r.log||[]).join(' · ')||'Alles aktuell',6000)}catch(e){toast((e.response&&e.response.message)||e.message,6000)}};
   if($('#dWp')){$('#dWp').onchange=()=>{E.wfPerson=$('#dWp').checked;saveDefect(id,{wfPerson:E.wfPerson})};$('#dWc').onchange=()=>{E.wfErsteller=$('#dWc').checked;saveDefect(id,{wfErsteller:E.wfErsteller})}}
   sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;if(el.dataset.k==='gewerk')S.lastGw=el.value;if(el.dataset.k==='firma')fillPe();if(el.dataset.k==='firma'&&!E.gewerk){const f=firmen().find(x=>x.name===el.value);if(f&&f.gewerk){E.gewerk=f.gewerk;S.lastGw=f.gewerk;setSel($('#dG'),f.gewerk);saveDefect(id,{gewerk:f.gewerk})}}saveDefect(id,el.dataset.k==='rueckmeldung'?{rueckmeldung:el.value,rueckmeldungAt:Date.now()}:{[el.dataset.k]:el.value})})});
   const setF=(k,v)=>{E[k]=v;setSel(sh.querySelector(`[data-k="${k}"]`),v);saveDefect(id,{[k]:v})};
@@ -1011,6 +1014,7 @@ function initDict(d){if(!d)return;S.dict=d;
 }
 
 /* ---------- deadlines ---------- */
+const isVorschlagProj=()=>{const p=proj();return !!p&&/verbesserungsvorschl/i.test((p.name||'')+' '+(p.adresse||''))};
 const isDue=d=>d.frist&&(d.status==='offen'||d.status==='arbeit');
 /* „Meine“: zuständige Person (Stammdaten-Person mit meiner E-Mail oder meinem Namen) oder von mir angelegt; Nachunternehmer: alle ihrer Firma */
 const isMine=d=>{if(isNU())return true;const me=ME(),em=(me.email||'').toLowerCase(),nm=(me.name||'').toLowerCase();

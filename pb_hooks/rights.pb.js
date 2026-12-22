@@ -27,6 +27,12 @@ onRecordUpdateRequest((e) => {
   L.derive(e.record);
   const role = L.role(e), k = e.record.getString("kind");
   if (role === "admin") return e.next();
+  if (k === "defect") {
+    const a0 = L.data(old), b0 = L.data(e.record);
+    for (const key of ["rueckgaengig", "ghIssue", "ghState", "zurueckgenommen"]) {
+      if (JSON.stringify(a0[key]) !== JSON.stringify(b0[key])) throw new ForbiddenError("Nur der Administrator darf das ändern.");
+    }
+  }
   if (role === "mitarbeiter") {
     if (k === "project") {
       const a = L.data(old), b = L.data(e.record);

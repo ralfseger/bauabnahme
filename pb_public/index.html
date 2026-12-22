@@ -183,7 +183,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .dr small{color:var(--mut);display:block}
 /* Unterlagen */
 .u-fehlt{background:var(--s-offen)}.u-erhalten{background:var(--s-arbeit)}.u-geprueft{background:var(--s-abgenommen)}.u-ne{background:#8A929C}
-.seg button.u-fehlt{background:var(--s-offen)}.seg button.u-erhalten{background:var(--s-arbeit)}.seg button.u-geprueft{background:var(--s-abgenommen)}.seg button.u-ne{background:#8A929C}
+.seg button.vg{background:var(--brand-ink);color:#fff}.seg button.u-fehlt{background:var(--s-offen)}.seg button.u-erhalten{background:var(--s-arbeit)}.seg button.u-geprueft{background:var(--s-abgenommen)}.seg button.u-ne{background:#8A929C}
 .ubig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ubig b{font:700 34px/1 var(--display);color:var(--brand-ink)}.ubig span{color:var(--mut);font-size:15px}
 .ug{display:flex;align-items:baseline;gap:8px;margin:20px 2px 8px;font-size:17px;color:var(--brand-ink)}.ug small{font:400 14px var(--body);color:var(--mut)}
 .ur{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:0;border-radius:8px;padding:12px;text-align:left;width:100%;box-shadow:var(--shadow);margin-bottom:8px}
@@ -282,7 +282,11 @@ const deCmp=(a,b)=>String(a||'').localeCompare(String(b||''),'de',{numeric:true,
 const firmen=()=>S.stamm.filter(x=>x.typ==='firma').sort((a,b)=>deCmp(a.name,b.name));
 const personen=()=>S.stamm.filter(x=>x.typ==='person').sort((a,b)=>deCmp(a.name,b.name));
 const gewerkeStamm=()=>S.stamm.filter(x=>x.typ==='gewerk').sort((a,b)=>deCmp(a.name,b.name));
-const gewerkeListe=()=>{const g=gewerkeStamm().map(x=>x.name);return g.length?g:[...GEW].sort(deCmp)};
+const gewerkeListe=()=>{const m=new Map();[...GEW,...gewerkeStamm().map(x=>x.name)].forEach(g=>{const k=String(g).trim().toLowerCase();if(k&&!m.has(k))m.set(k,String(g).trim())});return [...m.values()].sort(deCmp)};
+const stdOnly=()=>{const own=new Set(gewerkeStamm().map(x=>x.name.toLowerCase()));return [...GEW].filter(g=>!own.has(g.toLowerCase())).sort(deCmp)};
+/* Projektfirmen zuerst: Auftraggeber, GU und beteiligte Firmen des offenen Projekts */
+const projFirmen=()=>{const p=S.pid&&proj();if(!p)return [];return [...new Set([p.an,...(p.firmen||[])].filter(Boolean))]};
+const firmOpts=()=>{const pf=projFirmen();return firmen().sort((a,b)=>(pf.includes(b.name)-pf.includes(a.name))||deCmp(a.name,b.name)).map(f=>({v:f.name,l:(pf.includes(f.name)?'★ ':'')+f.name+(f.gewerk?' – '+f.gewerk:'')}))};
 const setSel=(el,v)=>{if(!el)return;if(el.tagName==='SELECT'&&v&&![...el.options].some(o=>o.value===v))el.add(new Option(v+' (nicht in Stammdaten)',v));el.value=v||''};
 const fOpt=f=>({v:f.name,l:f.name+(f.gewerk?' – '+f.gewerk:'')});
 const pOpt=x=>({v:x.name,l:x.name+(x.funktion?' – '+x.funktion:'')+(x.firma?' ('+x.firma+')':'')});
@@ -351,16 +355,25 @@ function renderHome(){
   renderDueBox();if(Date.now()-S.dueAt>20000)loadDue().then(renderDueBox).catch(()=>{});
 }
 function projForm(p){
-  const n=!p;p=p||{};
+  const n=!p;p=p||{};let vg=p.vergabe||'gu';const fsel=new Set(p.firmen||[]);
+  const blM=personen().filter(x=>/bauleit/i.test(x.funktion||'')),blAll=!blM.length,blPers=blAll?personen():blM;
   const sh=openSheet(`<div class="sh"><h2>${n?'Neues Projekt':'Projekt bearbeiten'}</h2><button class="btn" id="pfX">Schließen</button></div><div class="sb">
   <div class="f"><label for="pf2">Adresse *</label><input id="pf2" value="${esc(p.adresse)}" placeholder="z. B. Musterstraße 12, 35390 Gießen"></div>
   <div class="f"><label for="pf1">Vorhaben</label><input id="pf1" value="${esc(p.name)}" placeholder="z. B. Neubau Mehrfamilienhaus mit 8 Wohnungen"></div>
-  <div class="two"><div class="f"><label for="pf3">Auftraggeber / Bauherr</label>${selHtml('pf3',p.ag,firmen().map(fOpt))}</div><div class="f"><label for="pf4">Auftragnehmer / GU</label>${selHtml('pf4',p.an,firmen().map(fOpt))}</div></div>
-  <div class="two"><div class="f"><label for="pf5">Bauleitung</label>${selHtml('pf5',p.bl,personen().map(pOpt))}</div><div class="f"><label for="pf6">Projektnummer</label><input id="pf6" value="${esc(p.nr)}"></div></div>
+  <div class="two"><div class="f"><label for="pf3">Auftraggeber / Bauherr</label>${selHtml('pf3',p.ag,firmen().map(fOpt))}</div><div class="f"><label for="pf6">Projektnummer</label><input id="pf6" value="${esc(p.nr)}"></div></div>
+  <div class="f"><label for="pf5">Bauleitung</label>${selHtml('pf5',p.bl,blPers.map(pOpt))}${blAll?'<p class="hint">Noch keine Person mit Funktion „Bauleitung“ in den Stammdaten – daher werden alle Personen angezeigt.</p>':''}</div>
+  <div class="f"><label>Vergabe</label><div class="seg" id="pfV"><button data-v="gu" class="${vg==='gu'?'on vg':''}">Generalunternehmer</button><button data-v="einzel" class="${vg==='einzel'?'on vg':''}">Einzelvergabe</button></div></div>
+  <div class="f" id="pfGU" ${vg==='gu'?'':'hidden'}><label for="pf4">Auftragnehmer / GU</label>${selHtml('pf4',p.an,firmen().map(fOpt))}</div>
+  <div class="f" id="pfEV" ${vg==='einzel'?'':'hidden'}><label>Beteiligte Firmen (Einzelvergabe)</label><input id="pfFq" type="search" placeholder="Firma oder Gewerk suchen …" style="margin-bottom:6px"><div id="pfFl" style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px"></div><p class="hint" id="pfFc"></p></div>
   ${S.stamm.length?'':`<p class="hint">Personen und Firmen für die Auswahllisten legst du unter „Stammdaten“ an.</p>`}
   </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="pfDel">Projekt löschen</button>'}<button class="btn y" id="pfOk">${n?'Anlegen':'Speichern'}</button></div>`);
   S.sheetClose=closeSheet;$('#pfX').onclick=closeSheet;['pf3','pf4','pf5'].forEach(selWire);
-  $('#pfOk').onclick=async()=>{const v={name:$('#pf1').value.trim(),adresse:$('#pf2').value.trim(),ag:selVal('pf3'),an:selVal('pf4'),bl:selVal('pf5'),nr:$('#pf6').value.trim()};if(!v.adresse&&!v.name){toast('Bitte mindestens die Adresse eingeben');return}
+  const drawF=()=>{const q=($('#pfFq').value||'').toLowerCase();const L=firmen().filter(f=>!q||(f.name+' '+(f.gewerk||'')).toLowerCase().includes(q));
+    $('#pfFl').innerHTML=L.map(f=>`<label class="ck" style="margin:6px 0"><input type="checkbox" data-fn="${esc(f.name)}" ${fsel.has(f.name)?'checked':''}>${esc(f.name)}${f.gewerk?` <span class="pill">${esc(f.gewerk)}</span>`:''}</label>`).join('')||'<p class="hint">Keine Firmen gefunden. Firmen legst du unter „Stammdaten“ an.</p>';
+    $('#pfFl').querySelectorAll('[data-fn]').forEach(c=>c.onchange=()=>{c.checked?fsel.add(c.dataset.fn):fsel.delete(c.dataset.fn);$('#pfFc').textContent=fsel.size+' Firmen ausgewählt'});$('#pfFc').textContent=fsel.size+' Firmen ausgewählt'};
+  drawF();$('#pfFq').oninput=drawF;
+  $('#pfV').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;vg=b.dataset.v;$('#pfV').querySelectorAll('button').forEach(x=>x.className=x.dataset.v===vg?'on vg':'');$('#pfGU').hidden=vg!=='gu';$('#pfEV').hidden=vg!=='einzel'};
+  $('#pfOk').onclick=async()=>{const v={name:$('#pf1').value.trim(),adresse:$('#pf2').value.trim(),ag:selVal('pf3'),an:vg==='gu'?selVal('pf4'):'',bl:selVal('pf5'),nr:$('#pf6').value.trim(),vergabe:vg,firmen:vg==='einzel'?[...fsel]:[]};if(!v.adresse&&!v.name){toast('Bitte mindestens die Adresse eingeben');return}
     $('#pfOk').disabled=true;try{if(n){const ref=S.colP.doc();await ref.set({...v,created:Date.now(),counts:{total:0},abn:{art:ART[0],datum:today()}});closeSheet();openProject(ref.id)}else{await pRef().update(v);closeSheet()}}catch(e){toast(errMsg(e));$('#pfOk').disabled=false}};
   if(!n)$('#pfDel').onclick=async()=>{if(!await ask(`Projekt „${p.adresse||p.name}“ mit allen Plänen, Mängeln, Fotos und Unterlagen endgültig löschen?`,'Löschen',true))return;
     try{for(const d of S.defects){(d.photos||[]).forEach(dropAsset);await colD().doc(d.id).delete()}for(const pl of S.plans){dropAsset(pl.assetId);await colPl().doc(pl.id).delete()}for(const u of S.unt){(u.dateien||[]).forEach(f=>dropAsset(f.id));await colU().doc(u.id).delete()}const ab=p.abn||{};dropAsset(ab.sigAG);dropAsset(ab.sigAN);await pRef().delete();closeSheet();closeProject();toast('Projekt gelöscht')}catch(e){toast(errMsg(e))}};
@@ -371,7 +384,7 @@ function openProject(id){
   closeSubs();S.pid=id;S.tab='plans';S.planId=null;S.zoom=1;S.placing=null;S.plans=[];S.defects=[];S.f={q:'',st:'',gw:'',fi:''};
   S.un.push(colPl().orderBy('created').onSnapshot(s=>{S.plans=s.docs.map(d=>({id:d.id,...d.data()}));if(S.tab==='plans')renderTab()},e=>toast('Pläne nicht ladbar ('+e.code+')')));
   S.unt=[];S.untReady=false;S.uf='';
-  if(!isNU())S.un.push(colU().orderBy('nr').onSnapshot(s=>{S.unt=s.docs.map(d=>({id:d.id,...d.data()}));S.untReady=true;syncUCounts();if(S.tab==='unt')renderTab();else if(S.tab==='report')renderUntSum()},e=>{S.untReady=true;toast('Unterlagen nicht ladbar ('+e.code+')')}));
+  S.un.push(colU().orderBy('nr').onSnapshot(s=>{S.unt=s.docs.map(d=>({id:d.id,...d.data()}));S.untReady=true;syncUCounts();if(S.tab==='unt')renderTab();else if(S.tab==='report')renderUntSum()},e=>{S.untReady=true;toast('Unterlagen nicht ladbar ('+e.code+')')}));
   S.un.push(colD().orderBy('nr').onSnapshot(s=>{S.defects=s.docs.map(d=>({id:d.id,...d.data()}));refreshCounts();if(S.tab==='plans')renderPins();else if(S.tab==='list')renderRows();else if(S.tab==='report')renderSummary()},e=>toast('Mängel nicht ladbar ('+e.code+')')));
   renderProject();window.scrollTo(0,0);
 }
@@ -383,8 +396,8 @@ function renderProject(){
   const p=proj();if(!p){app.innerHTML='<p class="hint">Wird geladen …</p>';return}
   setHeader(pTitle(p),[pSub(p),p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');
   if($('#editProj'))$('#editProj').onclick=()=>projForm(proj());
-  if(isNU()&&(S.tab==='report'||S.tab==='unt'))S.tab='plans';
-  app.innerHTML=`<nav class="tabs" role="tablist">${[['plans','Pläne'],['list','Mängel <span id="tabN">'+S.defects.length+'</span>'],['unt','Unterlagen'],['report','Protokoll']].filter(([k])=>!(isNU()&&(k==='report'||k==='unt'))).map(([k,l])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav><section id="tb"></section>`;
+  if(isNU()&&S.tab==='report')S.tab='plans';
+  app.innerHTML=`<nav class="tabs" role="tablist">${[['plans','Pläne'],['list','Mängel <span id="tabN">'+S.defects.length+'</span>'],['unt','Unterlagen'],['report','Protokoll']].filter(([k])=>!(isNU()&&k==='report')).map(([k,l])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav><section id="tb"></section>`;
   app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.placing=null;app.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));renderTab()});
   renderTab();
 }
@@ -475,7 +488,7 @@ function openDefect(id,init){
   const src=init||S.defects.find(d=>d.id===id);if(!src)return;
   const E={...src,photos:[...(src.photos||[])]};
   const firms=[...new Set(S.defects.map(d=>d.firma).filter(Boolean))];
-  const sf=firmen().sort((a,b)=>(b.gewerk===E.gewerk)-(a.gewerk===E.gewerk)||deCmp(a.name,b.name));
+  const pfz=projFirmen();const sf=firmen().sort((a,b)=>(pfz.includes(b.name)-pfz.includes(a.name))||(b.gewerk===E.gewerk)-(a.gewerk===E.gewerk)||deCmp(a.name,b.name));
     const pl=S.plans.find(p=>p.id===E.planId);
   openSheet(`<div class="sh"><h2>Mangel #${esc(E.nr)}</h2><button class="btn y" id="dOk">Fertig</button></div><div class="sb">
   <div class="seg" id="dSt">${ST.map(([k,l])=>`<button data-s="${k}" class="${E.status===k?'on s-'+k:''}">${l}</button>`).join('')}</div>
@@ -484,7 +497,7 @@ function openDefect(id,init){
   <div class="f"><div class="lrow"><label for="dB">Beschreibung</label><button class="mini" data-mic="dB" aria-label="Beschreibung diktieren">🎤 Diktieren</button></div><textarea id="dB" data-k="beschreibung" placeholder="Was, wo, Umfang …">${esc(E.beschreibung)}</textarea></div>
   <div class="photos" id="dPh"></div>
   <div class="two"><div class="f"><label for="dG">Gewerk</label>${selHtml('dG',E.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– Gewerk wählen –',dk:'gewerk'})}</div>
-  <div class="f"><label for="dF">Verantwortliche Firma</label>${sf.length?selHtml('dF',E.firma,sf.map(fOpt),{free:false,ph:'– keine Firma –',dk:'firma'}):`<input id="dF" data-k="firma" list="fiL" value="${esc(E.firma)}"><datalist id="fiL">${firms.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}</div></div>
+  <div class="f"><label for="dF">Verantwortliche Firma</label>${sf.length?selHtml('dF',E.firma,sf.map(f=>({v:f.name,l:(pfz.includes(f.name)?'★ ':'')+f.name+(f.gewerk?' – '+f.gewerk:'')})),{free:false,ph:'– keine Firma –',dk:'firma'}):`<input id="dF" data-k="firma" list="fiL" value="${esc(E.firma)}"><datalist id="fiL">${firms.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}</div></div>
   <div class="two"><div class="f"><label for="dY">Art</label><select id="dY" data-k="typ">${TYP.map(t=>`<option ${E.typ===t?'selected':''}>${t}</option>`).join('')}</select></div>
   <div class="f"><label for="dP">Priorität</label><select id="dP" data-k="prio">${PRIO.map(t=>`<option ${E.prio===t?'selected':''}>${t}</option>`).join('')}</select></div></div>
   <div class="f"><label for="dD">Frist zur Beseitigung</label><input id="dD" type="date" data-k="frist" value="${esc(E.frist)}"><div class="quick">${[7,14,28].map(n=>`<button class="mini" data-fr="${n}">+${n} Tage</button>`).join('')}<button class="mini" data-fr="0">keine Frist</button></div></div>
@@ -568,9 +581,11 @@ function uBarHtml(c){if(!c.req)return '<div class="bar"></div>';return `<div cla
 let uCntT;function syncUCounts(){if(isNU()||!S.untReady)return;clearTimeout(uCntT);uCntT=setTimeout(()=>{const p=proj();if(!p)return;const c=uCounts(S.unt),o=p.unt||{};if(['fehlt','erhalten','geprueft','ne','t','sf','req'].some(k=>(o[k]||0)!==(c[k]||0)))pRef().update({unt:c}).catch(()=>{})},1500)}
 async function seedUnt(pref){if(S.seeding)return;S.seeding=true;try{const t=Date.now();for(let i=0;i<UNT_STD.length;i++){const [g,titel,si]=UNT_STD[i];await pref.collection('unterlagen').doc().set({nr:i+1,gruppe:g,titel,sicher:!!si,status:'fehlt',eingang:'',bemerkung:'',dateien:[],created:t+i,updated:t})}}finally{S.seeding=false}}
 const UF=[['','Alle'],['fehlt','Fehlend'],['erhalten','Ungeprüft'],['geprueft','Geprüft'],['ne','Nicht erforderlich'],['sicher','Sicherheitsrelevant']];
-const uFilt=u=>!S.uf||(S.uf==='sicher'?u.sicher:u.status===S.uf);
+const uFilt=u=>(!S.uf||(S.uf==='sicher'?u.sicher:u.status===S.uf))&&(!S.ufi||(S.ufi==='__ohne'?!u.firma:u.firma===S.ufi));
+const uFirms=()=>[...new Set(S.unt.map(u=>u.firma).filter(Boolean))].sort(deCmp);
 function renderUnt(tb){
   if(!S.untReady){tb.innerHTML='<p class="hint">Wird geladen …</p>';return}
+  if(!S.unt.length&&isNU()){tb.innerHTML='<div class="empty"><h2>Keine Unterlagen zugeordnet</h2><p>Deiner Firma sind in diesem Projekt noch keine Unterlagen zugewiesen.</p></div>';return}
   if(!S.unt.length){
     tb.innerHTML=`<div class="empty"><h2>${S.seeding?'Unterlagenliste wird angelegt …':'Noch keine Unterlagenliste'}</h2><p>Die Standardliste umfasst ${UNT_STD.length} Positionen für ein Mehrfamilienhaus: Prüfbescheinigungen, Fachunternehmererklärungen und Revisionsunterlagen. Anlagen, die es im Projekt nicht gibt, markierst du danach als „Nicht erforderlich“.</p>${S.seeding?'':'<div class="loc" style="justify-content:center"><button class="btn y" id="uSeed">Standardliste anlegen</button><button class="btn" id="uAdd">+ Einzelne Position</button></div>'}</div>`;
     if($('#uSeed'))$('#uSeed').onclick=async()=>{$('#uSeed').disabled=true;try{await seedUnt(pRef());toast('Standardliste angelegt')}catch(e){toast(errMsg(e))}};
@@ -579,15 +594,17 @@ function renderUnt(tb){
   tb.innerHTML=`<div class="box"><div class="ubig"><b>${c.geprueft||0} / ${c.req}</b><span>Unterlagen geprüft (${pct} %)${c.ne?` · ${c.ne} nicht erforderlich`:''}</span></div>${uBarHtml(c)}
    <div class="leg">${UST.filter(([k])=>k!=='ne').map(([k,l])=>`<span><i class="dot u-${k}"></i>${l} <b>${c[k]||0}</b></span>`).join('')}${c.sf?`<span class="late">${c.sf} sicherheitsrelevant noch offen</span>`:''}</div></div>
   <div class="chips scroll">${UF.map(([k,l])=>`<button class="chip ${S.uf===k?'on':''}" data-uf="${k}">${l}</button>`).join('')}</div>
-  <div class="ptools"><span class="hint" id="uc"></span><span class="sp"></span><button class="btn" id="uPdf">PDF / Fehlliste</button><button class="btn" id="uAdd">+ Position</button></div>
+  ${!isNU()&&uFirms().length?`<div class="f" style="margin:6px 0"><select id="uFf" aria-label="Nach Firma filtern"><option value="">Alle Firmen</option>${uFirms().map(f=>`<option ${S.ufi===f?'selected':''}>${esc(f)}</option>`).join('')}<option value="__ohne" ${S.ufi==='__ohne'?'selected':''}>Ohne Firma</option></select></div>`:''}
+  <div class="ptools"><span class="hint" id="uc"></span><span class="sp"></span>${isNU()?'':'<button class="btn" id="uPdf">PDF / Fehlliste</button><button class="btn" id="uAdd">+ Position</button>'}</div>
   <div id="uRows"></div>`;
   tb.querySelectorAll('[data-uf]').forEach(b=>b.onclick=()=>{S.uf=b.dataset.uf;renderUnt(tb)});
-  $('#uAdd').onclick=addUnt;$('#uPdf').onclick=untPdfDlg;
+  if($('#uFf'))$('#uFf').onchange=e=>{S.ufi=e.target.value;renderUnt(tb)};
+  if($('#uAdd'))$('#uAdd').onclick=addUnt;if($('#uPdf'))$('#uPdf').onclick=untPdfDlg;
   const L=S.unt.filter(uFilt);$('#uc').textContent=`${L.length} von ${S.unt.length} Positionen`;
   const keys=[...UGR.map(([k])=>k),...new Set(S.unt.map(u=>u.gruppe).filter(g=>!UGL[g]))];
   $('#uRows').innerHTML=keys.map(g=>{const a=L.filter(u=>(u.gruppe||'D')===g);if(!a.length)return '';const all=S.unt.filter(u=>(u.gruppe||'D')===g);
     return `<h3 class="ug">${esc(g)}. ${esc(UGL[g]||g)} <small>${all.filter(u=>u.status==='geprueft').length} / ${all.filter(u=>u.status!=='ne').length} geprüft</small></h3>`+a.map(u=>{const nf=(u.dateien||[]).length;
-      const m=[u.eingang&&'Eingang '+fmtD(u.eingang),u.status==='geprueft'&&u.geprueftAm&&('geprüft '+fmtD(u.geprueftAm)+(u.geprueftVon?' – '+u.geprueftVon:'')),nf&&(nf===1?'1 Datei':nf+' Dateien'),u.bemerkung&&'💬 '+u.bemerkung].filter(Boolean).join(' · ');
+      const m=[!isNU()&&u.firma&&'🏢 '+u.firma,u.eingang&&'Eingang '+fmtD(u.eingang),u.status==='geprueft'&&u.geprueftAm&&('geprüft '+fmtD(u.geprueftAm)+(u.geprueftVon?' – '+u.geprueftVon:'')),nf&&(nf===1?'1 Datei':nf+' Dateien'),u.bemerkung&&'💬 '+u.bemerkung,u.rueckmeldung&&'↩ '+u.rueckmeldung].filter(Boolean).join(' · ');
       return `<button class="ur ${u.status==='ne'?'ne':''}" data-u="${esc(u.id)}"><span class="nr">${esc(u.nr)}</span><span><h4>${esc(u.titel||'(ohne Bezeichnung)')}${u.sicher?'<span class="sw">⚠ sicherheitsrelevant</span>':''}</h4>${m?`<div class="m">${esc(m)}</div>`:''}</span><span class="tag u-${esc(u.status)}">${esc(USTL[u.status]||u.status)}</span></button>`}).join('')}).join('')||'<p class="hint">Keine Positionen für diesen Filter.</p>';
   $('#uRows').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>openUnt(b.dataset.u));
 }
@@ -598,7 +615,7 @@ const pendU={},tmrU={};
 function saveUnt(id,patch,now){pendU[id]={...pendU[id],...patch,updated:Date.now()};clearTimeout(tmrU[id]);if(now)return flushUnt(id);tmrU[id]=setTimeout(()=>flushUnt(id),600)}
 function flushUnt(id){clearTimeout(tmrU[id]);const p=pendU[id];if(!p)return chains[id]||Promise.resolve();delete pendU[id];return queue(id,()=>colU().doc(id).update(p))}
 function openUnt(id,init){
-  const src=init||S.unt.find(u=>u.id===id);if(!src)return;const E={...src,dateien:[...(src.dateien||[])]};
+  const src=init||S.unt.find(u=>u.id===id);if(!src)return;const E={...src,dateien:[...(src.dateien||[])]};const nu=isNU();
   const gk=[...UGR.map(([k])=>k),...(E.gruppe&&!UGL[E.gruppe]?[E.gruppe]:[])];
   openSheet(`<div class="sh"><h2>Unterlage ${esc(E.nr)}</h2><button class="btn y" id="udOk">Fertig</button></div><div class="sb">
   <div class="seg" id="udSt">${UST.map(([k,l])=>`<button data-s="${k}" class="${E.status===k?'on u-'+k:''}">${l}</button>`).join('')}</div>
@@ -606,25 +623,28 @@ function openUnt(id,init){
   <div class="f"><label for="udT">Dokument</label><textarea id="udT" data-k="titel" style="min-height:64px">${esc(E.titel)}</textarea></div>
   <div class="two"><div class="f"><label for="udE">Eingangsdatum</label><input id="udE" type="date" data-k="eingang" value="${esc(E.eingang)}"></div>
   <div class="f"><label for="udG">Gruppe</label><select id="udG" data-k="gruppe">${gk.map(k=>`<option value="${esc(k)}" ${E.gruppe===k?'selected':''}>${esc(k)}. ${esc(UGL[k]||k)}</option>`).join('')}</select></div></div>
+  <div class="f"><label for="udFi">Zuständige Firma</label>${nu?`<input id="udFi" value="${esc(E.firma||'')}" disabled>`:selHtml('udFi',E.firma,firmOpts(),{free:false,ph:'– keine Firma –',dk:'firma'})}</div>
   <label class="ck"><input type="checkbox" id="udS" ${E.sicher?'checked':''}>Sicherheitsrelevante Prüfbescheinigung</label>
   <div class="f"><label>Dateien (PDF oder Foto)</label><div class="fl" id="udF"></div></div>
   <div class="f"><div class="lrow"><label for="udB">Bemerkung</label><button class="mini" data-mic="udB" aria-label="Bemerkung diktieren">🎤 Diktieren</button></div><textarea id="udB" data-k="bemerkung" placeholder="z. B. Prüfbericht unvollständig, Anlage 2 fehlt">${esc(E.bemerkung)}</textarea></div>
-  </div><div class="foot"><button class="btn red" id="udDel">Position löschen</button><span></span></div>`);
+  <div class="f"><label for="udR">Rückmeldung der Firma</label><textarea id="udR" data-k="rueckmeldung" placeholder="${nu?'z. B. Prüfbericht folgt bis 15.01.':'Hier antwortet die zuständige Firma'}">${esc(E.rueckmeldung||'')}</textarea></div>
+  </div><div class="foot">${nu?'<span></span>':'<button class="btn red" id="udDel">Position löschen</button>'}<span></span></div>`);
+  if(nu)$('#sheet').querySelectorAll('#udSt button,#udT,#udE,#udG,#udS,#udB,[data-mic]').forEach(x=>x.disabled=true);else $('#udR').disabled=true;
   const sh=$('#sheet');
   const gp=()=>{const el=$('#udGp');if(el)el.textContent=E.status==='geprueft'?`Geprüft am ${fmtD(E.geprueftAm)||'–'}${E.geprueftVon?' von '+E.geprueftVon:''}`:E.status==='erhalten'?'Eingegangen, inhaltliche Prüfung steht noch aus.':E.status==='ne'?'Im Projekt nicht erforderlich – zählt nicht zum Fortschritt.':'Noch nicht übergeben.'};gp();
   const close=async()=>{await flushUnt(id);closeSheet()};S.sheetClose=close;$('#udOk').onclick=close;
-  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;saveUnt(id,{[el.dataset.k]:el.value})})});
+  sh.querySelectorAll('[data-k]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';el.addEventListener(ev,()=>{E[el.dataset.k]=el.value;const pt={[el.dataset.k]:el.value};if(el.dataset.k==='rueckmeldung')pt.rueckmeldungAt=Date.now();saveUnt(id,pt)})});
   $('#udS').onchange=()=>{E.sicher=$('#udS').checked;saveUnt(id,{sicher:E.sicher},true)};
   sh.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>micToggle(b,$('#'+b.dataset.mic)));
   const setSt=(s,quiet)=>{const p={status:s,statusAt:Date.now()};
     if((s==='erhalten'||s==='geprueft')&&!E.eingang)p.eingang=today();
-    if(s==='geprueft'){p.geprueftAm=today();p.geprueftVon=ME().name||ME().email||''}else{p.geprueftAm='';p.geprueftVon=''}
+    if(s==='geprueft'){p.geprueftAm=today();p.geprueftVon=ME().name||ME().email||''}else if(E.geprueftAm||E.geprueftVon){p.geprueftAm='';p.geprueftVon=''}
     Object.assign(E,p);$('#udE').value=E.eingang||'';$('#udSt').querySelectorAll('button').forEach(x=>x.className=x.dataset.s===s?'on u-'+s:'');gp();saveUnt(id,p,true);
     if(!quiet&&s==='geprueft'&&!E.dateien.length)toast('Als geprüft markiert – es ist noch keine Datei hinterlegt.',4000)};
   $('#udSt').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setSt(b.dataset.s)};
-  $('#udDel').onclick=async()=>{if(!await ask(`Position ${E.nr} „${E.titel}“${E.dateien.length?' mit Dateien':''} löschen?`,'Löschen',true))return;clearTimeout(tmrU[id]);delete pendU[id];await chains[id];E.dateien.forEach(f=>dropAsset(f.id));colU().doc(id).delete().catch(e=>toast(errMsg(e)));closeSheet()};
+  if($('#udDel'))$('#udDel').onclick=async()=>{if(!await ask(`Position ${E.nr} „${E.titel}“${E.dateien.length?' mit Dateien':''} löschen?`,'Löschen',true))return;clearTimeout(tmrU[id]);delete pendU[id];await chains[id];E.dateien.forEach(f=>dropAsset(f.id));colU().doc(id).delete().catch(e=>toast(errMsg(e)));closeSheet()};
   const renderF=()=>{const box=$('#udF');if(!box)return;
-    box.innerHTML=E.dateien.map((f,i)=>`<div class="ti"><button data-fo="${i}"><b>${/pdf/i.test(f.type||'')?'📄':'🖼'} ${esc(f.name||'Datei '+(i+1))}</b><small>${esc([f.size&&(f.size<1048576?Math.max(1,Math.round(f.size/1024))+' KB':(f.size/1048576).toFixed(1).replace('.',',')+' MB'),f.at&&'hochgeladen '+new Date(f.at).toLocaleDateString('de-DE')].filter(Boolean).join(' · '))}</small></button><button class="mini" data-fx="${i}" aria-label="Datei entfernen">✕</button></div>`).join('')+'<button class="btn" id="udAdd">+ Datei hinterlegen</button>';
+    box.innerHTML=E.dateien.map((f,i)=>`<div class="ti"><button data-fo="${i}"><b>${/pdf/i.test(f.type||'')?'📄':'🖼'} ${esc(f.name||'Datei '+(i+1))}</b><small>${esc([f.size&&(f.size<1048576?Math.max(1,Math.round(f.size/1024))+' KB':(f.size/1048576).toFixed(1).replace('.',',')+' MB'),f.at&&'hochgeladen '+new Date(f.at).toLocaleDateString('de-DE')+(f.von?' von '+f.von:'')].filter(Boolean).join(' · '))}</small></button>${nu?'<span></span>':`<button class="mini" data-fx="${i}" aria-label="Datei entfernen">✕</button>`}</div>`).join('')+'<button class="btn" id="udAdd">+ Datei hinterlegen</button>';
     box.querySelectorAll('[data-fo]').forEach(b=>b.onclick=()=>window.open(blobUrl(E.dateien[+b.dataset.fo].id),'_blank'));
     box.querySelectorAll('[data-fx]').forEach(b=>b.onclick=async()=>{const k=+b.dataset.fx;const f=E.dateien[k];if(!await ask(`Datei „${f.name||'Datei'}“ entfernen?`,'Entfernen',true))return;E.dateien=E.dateien.filter((_,j)=>j!==k);saveUnt(id,{dateien:E.dateien},true);dropAsset(f.id);renderF()});
     $('#udAdd').onclick=()=>{const inp=$('#fDoc');inp.value='';inp.onchange=async()=>{const fs=[...inp.files];let ok=0;
@@ -633,7 +653,7 @@ function openUnt(id,init){
         toast(`Datei ${k+1} von ${fs.length} wird hochgeladen …`,60000);
         let blob=f,type=f.type||'application/octet-stream';
         if(/^image\//.test(type)){const r=await downscale(await fileToBitmap(f),2400,.85);blob=r.blob;type='image/jpeg'}
-        const aid=await upload(blob);E.dateien=[...E.dateien,{id:aid,name:f.name,type,size:blob.size,at:Date.now()}];saveUnt(id,{dateien:E.dateien},true);ok++;renderF()
+        const aid=await upload(blob);E.dateien=[...E.dateien,{id:aid,name:f.name,type,size:blob.size,at:Date.now(),von:ME().name||ME().email||''}];saveUnt(id,{dateien:E.dateien},true);ok++;renderF()
       }catch(e){toast('Hochladen fehlgeschlagen: '+(e.message||e.code||e),5000)}}
       if(ok&&E.status==='fehlt'){setSt('erhalten',true);toast('Datei hinterlegt – Status auf „Erhalten“ gesetzt',3000)}else if(ok)toast('Gespeichert',1200)};inp.click()};
   };
@@ -642,13 +662,14 @@ function openUnt(id,init){
 function untPdfDlg(){
   const c=uCounts(S.unt);
   const b=dlg(`<p><b>Unterlagen als PDF</b></p><div class="f"><label for="upS">Umfang</label><select id="upS"><option value="fehlt">Fehlende Unterlagen (${c.fehlt||0}) – zur Anforderung beim GÜ</option><option value="open">Fehlend + noch nicht geprüft (${(c.fehlt||0)+(c.erhalten||0)})</option><option value="all">Vollständige Unterlagenliste (${c.t})</option></select></div>
+  ${uFirms().length?`<div class="f"><label for="upFi">Firma</label><select id="upFi"><option value="">Alle Firmen</option>${uFirms().map(f=>`<option>${esc(f)}</option>`).join('')}</select></div>`:''}
   <div class="f" id="upFw"><label for="upF">Nachreichen bis (optional)</label><input id="upF" type="date" value="${addDays(14)}"></div>
   <p class="hint" id="upH"></p><div class="acts"><button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">PDF erstellen</button></div>`);
   $('#upS').onchange=()=>{$('#upFw').hidden=$('#upS').value==='all'};
-  b.onclick=async e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='0'){closeDlg();return}a.disabled=true;await makeUntPdf($('#upS').value,$('#upS').value==='all'?'':$('#upF').value,m=>{const h=$('#upH');if(h)h.textContent=m});closeDlg()};
+  b.onclick=async e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='0'){closeDlg();return}a.disabled=true;await makeUntPdf($('#upS').value,$('#upS').value==='all'?'':$('#upF').value,m=>{const h=$('#upH');if(h)h.textContent=m},$('#upFi')?$('#upFi').value:'');closeDlg()};
 }
-async function makeUntPdf(scope,bis,say=()=>{}){
-  const p=proj();const L=S.unt.filter(u=>scope==='all'||u.status==='fehlt'||(scope==='open'&&u.status==='erhalten')).sort((x,y)=>(x.nr||0)-(y.nr||0));
+async function makeUntPdf(scope,bis,say=()=>{},firma=''){
+  const p=proj();const L=S.unt.filter(u=>(!firma||u.firma===firma)&&(scope==='all'||u.status==='fehlt'||(scope==='open'&&u.status==='erhalten'))).sort((x,y)=>(x.nr||0)-(y.nr||0));
   if(!L.length){toast(scope==='fehlt'?'Es fehlen keine Unterlagen.':'Keine Positionen im gewählten Umfang.',4000);return}
   const title=scope==='all'?'Unterlagenliste':'Fehlende Unterlagen';
   try{
@@ -663,14 +684,14 @@ async function makeUntPdf(scope,bis,say=()=>{}){
     dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,34,'F');doc.setFillColor(255,212,0);doc.rect(0,34,W,2,'F');
     font(22,1,255);doc.text(title,M,18);font(10.5,0,[210,214,218]);doc.text(doc.splitTextToSize([p.adresse,p.name].filter(Boolean).join(' – '),W-2*M)[0],M,27);y=48;
     hl('Projekt');kv('Adresse',p.adresse);kv('Vorhaben',p.name);kv('Projektnummer',p.nr);kv('Auftraggeber',p.ag);kv('Auftragnehmer / GU',p.an);kv('Bauleitung',p.bl);kv('Stand',fmtD(today()));
-    kv('Umfang',scope==='all'?'alle Positionen der Unterlagenliste':scope==='open'?'fehlende und noch nicht geprüfte Unterlagen':'fehlende Unterlagen');y+=3;
+    kv('Umfang',scope==='all'?'alle Positionen der Unterlagenliste':scope==='open'?'fehlende und noch nicht geprüfte Unterlagen':'fehlende Unterlagen');if(firma){const fs=firmen().find(f=>f.name===firma);kv('Zuständige Firma',[firma,fs&&fs.ansprechpartner,fs&&fs.email].filter(Boolean).join(' · '))}y+=3;
     const c=uCounts(S.unt);hl('Stand der Unterlagen');need(22);const bw=(W-2*M-9)/4;UST.forEach(([k,l],i)=>{const bx=M+i*(bw+3);doc.setFillColor(...URGB[k]);doc.roundedRect(bx,y,bw,17,2,2,'F');font(17,1,255);doc.text(String(c[k]||0),bx+4,y+8.5);font(8.5,0,255);doc.text(l,bx+4,y+14)});y+=23;
     font(10,0);doc.text(`${c.geprueft||0} von ${c.req} erforderlichen Unterlagen geprüft${c.sf?`, ${c.sf} sicherheitsrelevante Nachweise noch offen`:''}.`,M,y);y+=8;
     if(scope!=='all'){font(10,0);const t=doc.splitTextToSize(`Für die Übergabe des Bauvorhabens fehlen die nachstehend aufgeführten Unterlagen${scope==='open'?' bzw. ist ihre Prüfung noch nicht abgeschlossen':''}. Wir bitten um Übergabe${bis?` bis zum ${fmtD(bis)}`:' schnellstmöglich'}.`,W-2*M);need(t.length*5+4);doc.text(t,M,y);y+=t.length*5+4}
     const keys=[...UGR.map(([k])=>k),...new Set(L.map(u=>u.gruppe).filter(g=>!UGL[g]))];
     for(const g of keys){const a=L.filter(u=>(u.gruppe||'D')===g);if(!a.length)continue;need(28);hl(`${g}. ${UGL[g]||g}`);
       for(const u of a){font(10.5,1);const tl=doc.splitTextToSize(u.titel||'(ohne Bezeichnung)',W-2*M-50);
-        const meta=[u.sicher&&'sicherheitsrelevant',u.eingang&&'Eingang '+fmtD(u.eingang),u.status==='geprueft'&&u.geprueftAm&&('geprüft '+fmtD(u.geprueftAm)+(u.geprueftVon?' – '+u.geprueftVon:'')),(u.dateien||[]).length&&((u.dateien.length===1?'1 Datei':u.dateien.length+' Dateien')+' hinterlegt')].filter(Boolean).join('   ·   ');
+        const meta=[!firma&&u.firma&&'Firma: '+u.firma,u.sicher&&'sicherheitsrelevant',u.eingang&&'Eingang '+fmtD(u.eingang),u.status==='geprueft'&&u.geprueftAm&&('geprüft '+fmtD(u.geprueftAm)+(u.geprueftVon?' – '+u.geprueftVon:'')),(u.dateien||[]).length&&((u.dateien.length===1?'1 Datei':u.dateien.length+' Dateien')+' hinterlegt')].filter(Boolean).join('   ·   ');
         font(9,0);const bl=u.bemerkung?doc.splitTextToSize('Bemerkung: '+u.bemerkung,W-2*M-12):[];
         need(tl.length*5+(meta?4.5:0)+bl.length*4.3+6);
         const y0=y;font(10.5,1);doc.text(String(u.nr),M+3,y);doc.text(tl,M+12,y);
@@ -680,7 +701,7 @@ async function makeUntPdf(scope,bis,say=()=>{}){
         doc.setFillColor(...(URGB[u.status]||URGB.fehlt));doc.rect(M,y0-4,1.4,y-y0+2.5,'F');doc.setDrawColor(215);doc.setLineWidth(.2);doc.line(M,y+.5,W-M,y+.5);y+=5.5}}
     const n=doc.getNumberOfPages();const stamp=new Date().toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
     for(let i=1;i<=n;i++){doc.setPage(i);dims();font(7.5,0,120);doc.text(`Erstellt am ${stamp}`,M,H-7);doc.text(`Seite ${i} von ${n}`,W-M,H-7,{align:'right'})}
-    const fname=`${title.replace(/ /g,'_')}_${String(pTitle(p)).replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,60)}_${today()}.pdf`;
+    const fname=`${title.replace(/ /g,'_')}${firma?'_'+firma.replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,30):''}_${String(pTitle(p)).replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,60)}_${today()}.pdf`;
     const blob=doc.output('blob');say('PDF fertig.');
     if(!S.downloads){toast('Download ist in dieser Ansicht nicht verfügbar.',6000);return}
     const r=await S.downloads.save({filename:fname,data:blob});if(r&&r.status==='saved')toast('PDF gespeichert');
@@ -691,13 +712,14 @@ function renderUntSum(){const el=$('#untSum');if(!el)return;if(!S.unt.length){el
 
 /* ---------- report ---------- */
 function renderReport(tb){
-  const p=proj();const a=p.abn||{};const fis=[...new Set(S.defects.map(d=>d.firma).filter(Boolean))].sort(),gws=[...new Set(S.defects.map(d=>d.gewerk).filter(Boolean))].sort();
+  const p=proj();const a=p.abn||{};const fis=[...new Set([...S.defects.map(d=>d.firma),...S.unt.map(u=>u.firma),...projFirmen()].filter(Boolean))].sort(deCmp),gws=[...new Set(S.defects.map(d=>d.gewerk).filter(Boolean))].sort();
   tb.innerHTML=`<div class="box"><h3>Übersicht</h3><div id="sum"></div></div>
   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Übergabeunterlagen</h3><button class="btn" id="goUnt">Unterlagen öffnen</button></div><div id="untSum"></div></div>
   <div class="box"><h3>Abnahmetermin</h3>
    <div class="two"><div class="f"><label for="aA">Art der Begehung</label><select id="aA" data-a="art">${ART.map(x=>`<option ${a.art===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="f"><label for="aD">Datum</label><input id="aD" type="date" data-a="datum" value="${esc(a.datum)}"></div></div>
-   <div class="two"><div class="f"><label for="aO">Ort / Bereich</label><input id="aO" data-a="ort" value="${esc(a.ort)}" placeholder="z. B. Haus A, EG–2. OG"></div><div class="f"><label for="aU">Uhrzeit</label><input id="aU" data-a="zeit" value="${esc(a.zeit)}" placeholder="10:00–12:30 Uhr"></div></div>
-   <div class="f"><label for="aT">Teilnehmer (eine Person pro Zeile, mit Firma/Funktion)</label><textarea id="aT" data-a="teilnehmer">${esc(a.teilnehmer)}</textarea></div>
+   <div class="two"><div class="f"><label for="aO">Ort / Bereich</label><input id="aO" data-a="ort" value="${esc(a.ort)}" placeholder="z. B. Haus A, EG–2. OG"></div><div class="two" style="gap:8px"><div class="f"><label for="aZ1">Beginn</label><select id="aZ1" data-a="zeitVon">${zeitOpts(a.zeitVon)}</select></div><div class="f"><label for="aZ2">Ende</label><select id="aZ2" data-a="zeitBis">${zeitOpts(a.zeitBis)}</select></div></div></div>
+   ${a.zeit&&!a.zeitVon?`<p class="hint" style="margin:-4px 2px 6px">Bisher eingetragen: ${esc(a.zeit)}</p>`:''}
+   <div class="f"><div class="lrow"><label for="aT">Teilnehmer (eine Person pro Zeile, mit Firma/Funktion)</label><button class="mini" id="aTp">+ aus Personen</button></div><textarea id="aT" data-a="teilnehmer" placeholder="Weitere Teilnehmer hier von Hand ergänzen">${esc(a.teilnehmer)}</textarea></div>
    <div class="f"><label>Ergebnis</label><div class="radio">${ERG.map(([k,l])=>`<label><input type="radio" name="erg" value="${k}" ${a.ergebnis===k?'checked':''}>${l}</label>`).join('')}</div></div>
    <div class="f"><label for="aB">Bemerkungen / Vorbehalte (z. B. Vertragsstrafe, Gewährleistungsbeginn)</label><textarea id="aB" data-a="bemerkung">${esc(a.bemerkung)}</textarea></div>
   </div>
@@ -715,7 +737,18 @@ function renderReport(tb){
   tb.querySelectorAll('[data-sig]').forEach(b=>b.onclick=()=>signPad(b.dataset.sig));
   tb.querySelectorAll('[data-sigx]').forEach(b=>b.onclick=async()=>{const k=b.dataset.sigx;const old=(proj().abn||{})['sig'+k];await saveAbn({['sig'+k]:null});dropAsset(old);renderTab()});
   $('#mk').onclick=makeReport;
+  $('#aTp').onclick=pickTeilnehmer;
 }
+/* Uhrzeit Beginn/Ende in 15-Minuten-Schritten */
+function zeitOpts(v){const o=['<option value="">–</option>'];for(let m=6*60;m<=21*60;m+=15){const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');o.push(`<option ${v===t?'selected':''}>${t}</option>`)}if(v&&!o.some(x=>x.includes('>'+v+'<')))o.push(`<option selected>${esc(v)}</option>`);return o.join('')}
+const zeitText=a=>a.zeitVon?(a.zeitVon+(a.zeitBis?'–'+a.zeitBis:'')+' Uhr'):(a.zeit||'');
+/* Teilnehmer aus den Stammdaten-Personen übernehmen; weitere Namen bleiben von Hand möglich */
+function pickTeilnehmer(){const ta=$('#aT');const have=new Set(ta.value.split('\n').map(x=>x.trim().toLowerCase()).filter(Boolean));const line=x=>[x.name,[x.funktion,x.firma].filter(Boolean).join(', ')].filter(Boolean).join(' – ');
+  const P=personen();if(!P.length){toast('Noch keine Personen in den Stammdaten');return}
+  const b=dlg(`<p><b>Teilnehmer auswählen</b></p><input id="tpQ" type="search" placeholder="Suchen …" style="margin-bottom:6px"><div id="tpL" style="max-height:50vh;overflow:auto"></div><div class="acts"><button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Übernehmen</button></div>`);
+  const sel=new Set();const draw=()=>{const q=($('#tpQ').value||'').toLowerCase();$('#tpL').innerHTML=P.filter(x=>!q||line(x).toLowerCase().includes(q)).map(x=>{const l=line(x),dup=have.has(l.toLowerCase());return `<label class="ck" style="margin:6px 0;${dup?'opacity:.5':''}"><input type="checkbox" data-l="${esc(l)}" ${dup?'disabled checked':sel.has(l)?'checked':''}>${esc(l)}</label>`}).join('');$('#tpL').querySelectorAll('[data-l]').forEach(c=>c.onchange=()=>c.checked?sel.add(c.dataset.l):sel.delete(c.dataset.l))};
+  draw();$('#tpQ').oninput=draw;
+  b.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a==='1'&&sel.size){ta.value=[ta.value.trim(),...sel].filter(Boolean).join('\n');ta.dispatchEvent(new Event('input'))}closeDlg()}}
 let abnChain=Promise.resolve();
 function saveAbn(patch){abnChain=abnChain.then(()=>pRef().update({abn:patch})).catch(e=>toast(errMsg(e)));return abnChain}
 function renderSummary(){const el=$('#sum');if(!el)return;const c=counts(S.defects);el.innerHTML=`<div class="stat">${ST.map(([k,l])=>`<div><b style="color:var(--s-${k})">${c[k]||0}</b><span>${l}</span></div>`).join('')}</div>${barHtml(c)}<div class="leg">${c.total} Einträge gesamt${c.late?` · <span class="late">${c.late} überfällig</span>`:''}</div>`}
@@ -755,7 +788,7 @@ async function makeReport(){
     dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,34,'F');doc.setFillColor(255,212,0);doc.rect(0,34,W,2,'F');
     font(22,1,255);doc.text(o.title,M,18);font(10.5,0,[210,214,218]);doc.text(doc.splitTextToSize([p.adresse,p.name].filter(Boolean).join(' – '),W-2*M)[0],M,27);y=48;
     hl('Projekt');kv('Adresse',p.adresse);kv('Vorhaben',p.name);kv('Projektnummer',p.nr);kv('Auftraggeber',p.ag);kv('Auftragnehmer',p.an);kv('Bauleitung',p.bl);y+=3;
-    hl('Termin');kv('Art',a.art);kv('Datum',[fmtD(a.datum),a.zeit].filter(Boolean).join(', '));kv('Ort / Bereich',a.ort);kv('Teilnehmer',a.teilnehmer);
+    hl('Termin');kv('Art',a.art);kv('Datum',[fmtD(a.datum),zeitText(a)].filter(Boolean).join(', '));kv('Ort / Bereich',a.ort);kv('Teilnehmer',a.teilnehmer);
     const scope=[o.fi&&'Firma: '+o.fi,o.gw&&'Gewerk: '+o.gw,o.st==='open'?'nur offene Punkte':o.st==='notacc'?'ohne abgenommene Punkte':''].filter(Boolean).join(', ');kv('Umfang',scope||'alle erfassten Punkte');y+=3;
     hl('Zusammenfassung');const c=counts(ds);need(22);const bw=(W-2*M-9)/4;ST.forEach(([k,l],i)=>{const bx=M+i*(bw+3);doc.setFillColor(...SRGB[k]);doc.roundedRect(bx,y,bw,17,2,2,'F');font(17,1,255);doc.text(String(c[k]||0),bx+4,y+8.5);font(8.5,0,255);doc.text(l,bx+4,y+14)});y+=23;
     font(10,0);doc.text(`${c.total} Einträge${c.late?`, davon ${c.late} mit überschrittener Frist`:''}.`,M,y);y+=7;
@@ -985,7 +1018,7 @@ function openStamm(tab){if(tab)S.stTab=tab;S.stTab=S.stTab||'firma';S.stQ=S.stQ|
 const stHay=x=>[x.name,x.typ==='gewerk'?'gewerk':'',x.gewerk,x.ansprechpartner,x.funktion,x.firma,x.adresse,x.email,x.telefon,x.notiz].join(' ').toLowerCase();
 function renderStamm(){const box=$('#sB');if(!box)return;
   const words=(S.stQ||'').toLowerCase().split(/\s+/).filter(Boolean),hit=x=>words.every(w=>stHay(x).includes(w));
-  const all={firma:firmen(),person:personen(),gewerk:gewerkeStamm()},tab=S.stTab;
+  const all={firma:firmen(),person:personen(),gewerk:[...gewerkeStamm(),...stdOnly().map(g=>({id:'',typ:'gewerk',name:g,std:true}))]},tab=S.stTab;
   const LBL={firma:['Firmen','+ Firma','Firmen'],person:['Personen','+ Person','Personen'],gewerk:['Gewerke','+ Gewerk','Gewerke']};
   $('#stTabs').innerHTML=Object.keys(LBL).map(k=>{const n=all[k].filter(hit).length,t=all[k].length;return `<button role="tab" data-st="${k}" class="${tab===k?'on':''}">${LBL[k][0]} <span>${words.length?n+'/'+t:t}</span></button>`}).join('');
   $('#stTabs').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{S.stTab=b.dataset.st;renderStamm()});
@@ -995,7 +1028,7 @@ function renderStamm(){const box=$('#sB');if(!box)return;
   box.innerHTML=L.map(x=>tab==='firma'
     ?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.gewerk?`<span class="pill">${esc(x.gewerk)}</span>`:''}<small>${esc([x.ansprechpartner,x.adresse].filter(Boolean).join(' · '))}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
     :tab==='person'?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.funktion?`<span class="pill">${esc(x.funktion)}</span>`:''}<small>${esc(x.firma||'')}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
-    :`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b><small>${nF(x.name)?nF(x.name)+(nF(x.name)===1?' Firma':' Firmen'):'noch keine Firma'}${x.notiz?' · '+esc(x.notiz):''}</small></span><span>›</span></button>`).join('')
+    :x.std?`<div class="dr" style="cursor:default"><span><b>${esc(x.name)}</b><span class="pill">Standard</span><small>${nF(x.name)?nF(x.name)+(nF(x.name)===1?' Firma':' Firmen'):'noch keine Firma'}</small></span><span></span></div>`:`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="pill">eigenes</span><small>${nF(x.name)?nF(x.name)+(nF(x.name)===1?' Firma':' Firmen'):'noch keine Firma'}${x.notiz?' · '+esc(x.notiz):''}</small></span><span>›</span></button>`).join('')
     ||(tab==='gewerk'&&!all.gewerk.length?`<div class="empty"><h2>Noch keine eigene Gewerkeliste</h2><p>Bis dahin gilt die Standardliste mit ${GEW.length} Gewerken (${esc([...GEW].sort(deCmp).slice(0,6).join(', '))} …). Übernimm sie, um Gewerke zu ergänzen, umzubenennen oder zu löschen.</p><button class="btn y" id="gwSeed">Standardliste übernehmen</button></div>`
      :`<p class="hint">${words.length?'Keine Treffer für diese Suche.':tab==='firma'?'Noch keine Firmen angelegt. Firmen erscheinen als Auswahl bei Projekten (Auftraggeber, GU), Mängeln („Verantwortliche Firma“) und Nachunternehmern.':'Noch keine Personen angelegt. Personen erscheinen als Auswahl bei der Bauleitung im Projekt.'}</p>`);
   box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const x=S.stamm.find(y=>y.id===b.dataset.s);if(x)stammForm(x,x.typ)});
@@ -1017,16 +1050,16 @@ function stammForm(x,typ){const n=!x;x=x||{typ,name:''};const fi=typ==='firma',g
   if(ge)return gewerkForm(x,n);
   openSheet(`<div class="sh"><h2>${n?(fi?'Neue Firma':'Neue Person'):esc(x.name)}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
   <div class="f"><label for="sfN">${fi?'Firmenname *':'Name *'}</label><input id="sfN" value="${esc(x.name)}" placeholder="${fi?'z. B. Malerbetrieb Müller GmbH':'z. B. Max Mustermann'}"></div>
-  ${fi?`<div class="two"><div class="f"><label for="sfG">Gewerk</label>${selHtml('sfG',x.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– kein Gewerk –'})}</div><div class="f"><label for="sfA">Ansprechpartner</label><input id="sfA" value="${esc(x.ansprechpartner)}"></div></div>`
+  ${fi?`<div class="two"><div class="f"><label for="sfG">Gewerk</label>${selHtml('sfG',x.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– kein Gewerk –'})}</div><div class="f"><label for="sfA">Ansprechpartner</label>${selHtml('sfA',x.ansprechpartner,personen().sort((a,b)=>((b.firma&&b.firma===x.name)-(a.firma&&a.firma===x.name))||deCmp(a.name,b.name)).map(pOpt),{ph:'– keine Person –'})}</div></div>`
      :`<div class="two"><div class="f"><label for="sfR">Funktion</label><input id="sfR" list="sfRl" value="${esc(x.funktion)}"><datalist id="sfRl">${FUNK.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div><div class="f"><label for="sfFi">Firma</label><input id="sfFi" list="sfFl" value="${esc(x.firma)}"><datalist id="sfFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist></div></div>`}
   <div class="two"><div class="f"><label for="sfE">E-Mail</label><input id="sfE" type="email" value="${esc(x.email)}"></div><div class="f"><label for="sfT">Telefon</label><input id="sfT" type="tel" value="${esc(x.telefon)}"></div></div>
   ${fi?`<div class="f"><label for="sfAd">Anschrift</label><input id="sfAd" value="${esc(x.adresse)}" placeholder="Straße, PLZ Ort"></div>`:''}
   <div class="f"><label for="sfNo">Notiz</label><textarea id="sfNo" style="min-height:64px" placeholder="z. B. Schwerpunkte, Erreichbarkeit">${esc(x.notiz)}</textarea></div>
   ${fi&&!n?'<p class="hint">Hinweis: Wird der Firmenname geändert, bleiben bestehende Mängel und Nachunternehmer-Zugänge beim alten Namen. Ändere ihn daher nur bei Tippfehlern ohne bisherige Zuordnung.</p>':''}
   </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="sfDel">Löschen</button>'}<button class="btn y" id="sfOk">${n?'Anlegen':'Speichern'}</button></div>`);
-  S.sheetClose=closeSheet;$('#sfX').onclick=()=>openStamm();
+  S.sheetClose=closeSheet;$('#sfX').onclick=()=>openStamm();selWire('sfA');
   $('#sfOk').onclick=async()=>{const v={typ,name:$('#sfN').value.trim(),email:$('#sfE').value.trim(),telefon:$('#sfT').value.trim(),notiz:$('#sfNo').value.trim()};if(fi)v.adresse=$('#sfAd').value.trim();
-    if(fi){v.gewerk=$('#sfG').value.trim();v.ansprechpartner=$('#sfA').value.trim()}else{v.funktion=$('#sfR').value.trim();v.firma=$('#sfFi').value.trim()}
+    if(fi){v.gewerk=$('#sfG').value.trim();v.ansprechpartner=selVal('sfA')}else{v.funktion=$('#sfR').value.trim();v.firma=$('#sfFi').value.trim()}
     if(!v.name){toast('Bitte einen Namen eingeben');return}
     if(S.stamm.some(y=>y.typ===typ&&y.id!==x.id&&y.name.toLowerCase()===v.name.toLowerCase())){toast(`„${v.name}“ gibt es schon`);return}
     $('#sfOk').disabled=true;try{if(n)await S.colS.doc().set({...v,created:Date.now()});else await S.colS.doc(x.id).update(v);toast('Gespeichert');openStamm(typ)}catch(e){toast(errMsg(e));$('#sfOk').disabled=false}};

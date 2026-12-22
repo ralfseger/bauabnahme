@@ -30,11 +30,23 @@ onRecordUpdateRequest((e) => {
   if (role === "mitarbeiter") {
     if (k === "project") {
       const a = L.data(old), b = L.data(e.record);
-      for (const key of ["name", "adresse", "ag", "an", "bl", "nr", "created"]) {
+      for (const key of ["name", "adresse", "ag", "an", "bl", "nr", "created", "vergabe", "firmen"]) {
         if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) throw new ForbiddenError("Projektdaten ändert nur der Administrator.");
       }
     }
     if (k !== "template" && k !== "stamm" && !L.inProject(e.auth, e.record.getString("project"))) throw new ForbiddenError("Kein Zugriff auf dieses Projekt.");
+    return e.next();
+  }
+  if (role === "nachunternehmer" && k === "unterlage") {
+    const a = L.data(old), b = L.data(e.record);
+    const keys = {}; Object.keys(a).forEach((x) => keys[x] = 1); Object.keys(b).forEach((x) => keys[x] = 1);
+    for (const key in keys) {
+      if (L.NU_UKEYS.indexOf(key) >= 0) continue;
+      if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) throw new ForbiddenError("Nachunternehmer dürfen nur Dateien und Rückmeldung ergänzen.");
+    }
+    if (a.status !== b.status && !(b.status === "erhalten" && a.status === "fehlt")) throw new ForbiddenError("Den Status prüft die Bauleitung.");
+    const oldF = (a.dateien || []).map((f) => f.id), newF = (b.dateien || []).map((f) => f.id);
+    if (oldF.some((id) => newF.indexOf(id) < 0)) throw new ForbiddenError("Vorhandene Dateien kann nur die Bauleitung entfernen.");
     return e.next();
   }
   if (role === "nachunternehmer") {

@@ -13,7 +13,7 @@ function derive(r) {
   else if (s[1] === "templates" && s.length === 2) { kind = "template" }
   else if (s[1] === "stammdaten" && s.length === 2) { kind = "stamm" }
   r.set("kind", kind); r.set("project", project);
-  r.set("firma", kind === "defect" || kind === "unterlage" ? String(data(r).firma || "").trim() : "");
+  r.set("firma", kind === "defect" || kind === "unterlage" || kind === "protokoll" ? String(data(r).firma || "").trim() : "");
 }
 function role(e) { if (e.hasSuperuserAuth && e.hasSuperuserAuth()) return "admin"; return e.auth ? e.auth.getString("role") : "" }
 function inProject(auth, project) {

@@ -92,7 +92,7 @@ onRecordUpdateRequest((e) => {
   const L = require(`${__hooks}/rights_lib.js`);
   if (L.role(e) === "admin") return e.next();
   const o = e.record.original();
-  for (const f of ["role", "firma", "projects", "projects_ro", "email", "verified"]) {
+  for (const f of ["role", "funktion", "firma", "projects", "projects_ro", "email", "verified"]) {
     if (String(o.get(f)) !== String(e.record.get(f))) throw new ForbiddenError("Diese Angabe ändert nur der Administrator.");
   }
   return e.next();

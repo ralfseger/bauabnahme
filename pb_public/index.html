@@ -272,8 +272,13 @@ const ME=()=>window.__me||{role:'admin'};const ROLE=()=>ME().role||'';const isAd
 const RL={admin:'Admin',mitarbeiter:'Mitarbeiter',nachunternehmer:'Nachunternehmer'};
 /* Projektrechte: projects = bearbeiten (bzw. Zugriff für Nachunternehmer), projects_ro = nur ansehen (Mitarbeiter) */
 const idsOf=v=>String(v||'').split(/[\s,]+/).filter(Boolean);
-const lvOf=(u,pid)=>u.role==='admin'||u.projects==='*'||idsOf(u.projects).includes(pid)?'rw':idsOf(u.projects_ro).includes(pid)?'ro':'';
-const lvOpts=(role,lv)=>[['','Kein Zugriff'],...(role==='nachunternehmer'?[['rw','Zugriff']]:[['ro','Nur ansehen'],['rw','Bearbeiten']])].map(([k,l])=>`<option value="${k}" ${(role==='nachunternehmer'&&lv==='ro'?'rw':lv)===k?'selected':''}>${l}</option>`).join('');
+const lvOf=(u,pid)=>u.role==='admin'||u.projects==='*'||idsOf(u.projects).includes(pid)?'rw':u.projects_ro==='*'||idsOf(u.projects_ro).includes(pid)?'ro':'';
+/* Mitarbeiter: Projektleitung bearbeitet, Beobachter sieht nur – je zugewiesenem Projekt */
+const mLv=f=>f==='Beobachter'?'ro':'rw';
+const lvOpts=(role,lv,funk)=>{const o=role==='nachunternehmer'?[['','Kein Zugriff'],['rw','Zugriff']]:[['','Kein Zugriff'],[mLv(funk),'Zugewiesen – '+(mLv(funk)==='ro'?'nur ansehen':'bearbeiten')]];
+  if(role==='mitarbeiter'&&lv&&lv!==mLv(funk))o.push([lv,(lv==='ro'?'Nur ansehen':'Bearbeiten')+' (bisher)']);
+  return o.map(([k,l])=>`<option value="${k}" ${(role==='nachunternehmer'&&lv==='ro'?'rw':lv)===k?'selected':''}>${l}</option>`).join('')};
+const funkOpts=(role,f)=>{const L=FUNK_ROLE[role]||[];return L.map(x=>`<option ${f===x?'selected':''}>${x}</option>`).join('')+(f&&!L.includes(f)?`<option selected value="${esc(f)}">${esc(f)} (bisher)</option>`:'')};
 const isRO=()=>{if(ROLE()!=='mitarbeiter'||!S.pid)return false;const p=ME().projects||'';return !(p==='*'||idsOf(p).includes(S.pid))};
 const proj=()=>S.projects.find(p=>p.id===S.pid);
 const pTitle=p=>p.adresse||p.name||'Ohne Adresse';const pSub=p=>p.adresse?(p.name||''):'';
@@ -780,7 +785,7 @@ const PROT_FORM=(a,p)=>`  <div class="box"><h3>Termin</h3>
    <div class="f"><label>Ergebnis</label><div class="radio">${ERG.map(([k,l])=>`<label><input type="radio" name="erg" value="${k}" ${a.ergebnis===k?'checked':''}>${l}</label>`).join('')}</div></div>
    <div class="f"><label for="aB">Bemerkungen / Vorbehalte (z. B. Vertragsstrafe, Gewährleistungsbeginn)</label><textarea id="aB" data-a="bemerkung">${esc(a.bemerkung)}</textarea></div>
   </div>
-  <div class="box"><h3>Unterschriften</h3><div class="sig">${[['AG','Auftraggeber',p.ag],['AN','Auftragnehmer',a.firma||p.an]].map(([k,l,n])=>`<div class="f"><label for="sn${k}">${l}${n?' – '+esc(n):''}</label><input id="sn${k}" data-a="name${k}" value="${esc(a['name'+k])}" placeholder="Name des Unterzeichners"><div class="sigbox" style="margin-top:8px">${a['sig'+k]?`<img src="${esc(blobUrl(a['sig'+k]))}" alt="Unterschrift ${l}">`:'<em>noch nicht unterschrieben</em>'}</div><div class="loc" style="margin-top:8px"><button class="btn" data-sig="${k}">${a['sig'+k]?'Neu unterschreiben':'Unterschreiben'}</button>${a['sig'+k]?`<button class="btn red" data-sigx="${k}">Entfernen</button>`:''}</div></div>`).join('')}</div></div>`;
+  <div class="box"><h3>Unterschriften</h3><div class="sig">${[['AG','Bauherrnvertretung, Projektleitung',p.ag],['AN','Auftragnehmer',a.firma||p.an]].map(([k,l,n])=>`<div class="f"><label for="sn${k}">${l}${n?' – '+esc(n):''}</label><input id="sn${k}" data-a="name${k}" value="${esc(a['name'+k])}" placeholder="Name des Unterzeichners"><div class="sigbox" style="margin-top:8px">${a['sig'+k]?`<img src="${esc(blobUrl(a['sig'+k]))}" alt="Unterschrift ${l}">`:'<em>noch nicht unterschrieben</em>'}</div><div class="loc" style="margin-top:8px"><button class="btn" data-sig="${k}">${a['sig'+k]?'Neu unterschreiben':'Unterschreiben'}</button>${a['sig'+k]?`<button class="btn red" data-sigx="${k}">Entfernen</button>`:''}</div></div>`).join('')}</div></div>`;
 /* ---------- Protokolle (je Firma, Status Entwurf → Unterschrieben → Versendet) ---------- */
 const colPr=()=>pRef().collection('protokolle');
 const PST=[['entwurf','Entwurf'],['unterschrieben','Unterschrieben'],['versendet','Versendet']];
@@ -908,7 +913,7 @@ let abnChain=Promise.resolve();
 function saveAbn(patch){abnChain=abnChain.then(()=>pRef().update({abn:patch})).catch(e=>toast(errMsg(e)));return abnChain}
 function renderSummary(){const el=$('#sum');if(!el)return;const c=counts(S.defects);el.innerHTML=`<div class="stat">${ST.map(([k,l])=>`<div><b style="color:var(--s-${k})">${c[k]||0}</b><span>${l}</span></div>`).join('')}</div>${barHtml(c)}<div class="leg">${c.total} Einträge gesamt${c.late?` · <span class="late">${c.late} überfällig</span>`:''}</div>`}
 function signPad(k,onSave,onCancel){
-  openSheet(`<div class="sh"><h2>Unterschrift ${k==='AG'?'Auftraggeber':'Auftragnehmer'}</h2><button class="btn" id="spX">Abbrechen</button></div><div class="sb"><canvas class="pad" id="pad"></canvas><div class="foot" style="padding:0"><button class="btn" id="spC">Leeren</button><button class="btn y" id="spOk">Übernehmen</button></div></div>`);
+  openSheet(`<div class="sh"><h2>Unterschrift ${k==='AG'?'Bauherrnvertretung, Projektleitung':'Auftragnehmer'}</h2><button class="btn" id="spX">Abbrechen</button></div><div class="sb"><canvas class="pad" id="pad"></canvas><div class="foot" style="padding:0"><button class="btn" id="spC">Leeren</button><button class="btn y" id="spOk">Übernehmen</button></div></div>`);
   const cancel=()=>{if(onCancel)onCancel();else closeSheet()};S.sheetClose=cancel;$('#spX').onclick=cancel;
   const c=$('#pad');const r=c.getBoundingClientRect();const dpr=2;c.width=r.width*dpr;c.height=r.height*dpr;const x=c.getContext('2d');x.lineWidth=2.6*dpr;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#0b1a3a';let dn=false,any=false,last;
   const pt=e=>{const b=c.getBoundingClientRect();return [(e.clientX-b.left)*dpr,(e.clientY-b.top)*dpr]};
@@ -983,7 +988,7 @@ async function makeReport(a,o,say=()=>{}){
         const sl=USTL[u.status]||u.status;font(8.5,1,255);const tw=doc.getTextWidth(sl)+6;doc.setFillColor(...URGB[u.status]);doc.roundedRect(W-M-tw,y-3.6,tw,5.6,1.4,1.4,'F');doc.text(sl,W-M-tw+3,y+.4);y+=tl.length*4.8+2}
       y+=4}
     /* signatures */
-    if(o.sig){need(70);hl('Unterschriften');const sw=(W-2*M-10)/2;const sig=[['AG','Auftraggeber',p.ag],['AN','Auftragnehmer',o.fi||p.an]];
+    if(o.sig){need(70);hl('Unterschriften');const sw=(W-2*M-10)/2;const sig=[['AG','Bauherrnvertretung, Projektleitung',p.ag],['AN','Auftragnehmer',o.fi||p.an]];
       for(let i=0;i<2;i++){const [k,l,n]=sig[i];const bx=M+i*(sw+10);const id=a['sig'+k];if(id){try{const bm=await getImg(id);const cc=document.createElement('canvas');cc.width=bm.width;cc.height=bm.height;const xx=cc.getContext('2d');xx.fillStyle='#fff';xx.fillRect(0,0,cc.width,cc.height);xx.drawImage(bm,0,0);const s=Math.min(sw/cc.width,26/cc.height);doc.addImage(cc.toDataURL('image/jpeg',.9),'JPEG',bx,y,cc.width*s,cc.height*s)}catch(e){}}
         doc.setDrawColor(31,35,40);doc.setLineWidth(.4);doc.line(bx,y+28,bx+sw,y+28);font(9,1);doc.text(l+(n?' – '+n:''),bx,y+33,{maxWidth:sw});font(9,0,90);doc.text([a['name'+k]||'Name',[a.ort,fmtD(a.datum)].filter(Boolean).join(', ')].filter(Boolean),bx,y+38,{maxWidth:sw})}
       y+=46}
@@ -1105,9 +1110,9 @@ async function openUsers(){
   S.sheetClose=closeSheet;$('#uX').onclick=closeSheet;$('#uNew').onclick=()=>userForm(null);$('#uRights').onclick=()=>openRights();$('#impBtn').onclick=()=>{closeSheet();pickImport()};
   let L;try{L=await pb.collection('users').getFullList({sort:'name,email'})}catch(e){$('#uB').innerHTML='<p class="hint">Nutzer konnten nicht geladen werden.</p>';return}
   const box=$('#uB');if(!box)return;
-  const pn=u=>{if(u.role==='admin')return 'alle Projekte (Admin)';if(u.projects==='*')return u.role==='nachunternehmer'?'alle Projekte':'alle Projekte bearbeiten';const nm=v=>idsOf(v).map(i=>S.projects.find(p=>p.id===i)).filter(Boolean).map(pTitle);const rw=nm(u.projects),ro=u.role==='mitarbeiter'?nm(u.projects_ro):[];
+  const pn=u=>{if(u.role==='admin')return 'alle Projekte (Admin)';if(u.projects==='*')return u.role==='nachunternehmer'?'alle Projekte':'alle Projekte bearbeiten';if(u.projects_ro==='*')return 'alle Projekte ansehen';const nm=v=>idsOf(v).map(i=>S.projects.find(p=>p.id===i)).filter(Boolean).map(pTitle);const rw=nm(u.projects),ro=u.role==='mitarbeiter'?nm(u.projects_ro):[];
     return [rw.length&&(u.role==='nachunternehmer'?'':'bearbeiten: ')+rw.join(', '),ro.length&&'ansehen: '+ro.join(', ')].filter(Boolean).join(' · ')||'keine Projekte'};
-  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: je Projekt „Nur ansehen“ oder „Bearbeiten“ · Nachunternehmer: nur Mängel seiner Firma, darf Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span>${u.avatar?`<img class="av" src="${esc(avUrl(u))}" alt="" style="width:28px;height:28px">`:''}<b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}</span>`:'<span class="pill warn">keine Rolle</span>'}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
+  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: Projektleitung bearbeitet, Beobachter sieht nur – jeweils in den zugewiesenen Projekten · Nachunternehmer (Bauleitung, Architekt, Fachplaner, Sachverständiger, Objektverwaltung, Ansprechpartner Firma): nur was ihre Firma betrifft und Mängel, bei denen sie zuständige Person sind; dürfen Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span>${u.avatar?`<img class="av" src="${esc(avUrl(u))}" alt="" style="width:28px;height:28px">`:''}<b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}${u.funktion?' · '+esc(u.funktion):''}</span>`:'<span class="pill warn">keine Rolle</span>'}${u.role&&!u.funktion?'<span class="pill warn">Funktion fehlt</span>':''}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
   box.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>userForm(L.find(u=>u.id===b.dataset.u)));
 }
 async function userForm(u){
@@ -1117,30 +1122,41 @@ async function userForm(u){
   openSheet(`<div class="sh"><h2>${n?'Neuer Nutzer':'Nutzer bearbeiten'}</h2><button class="btn" id="ufX">Zurück</button></div><div class="sb">
   <div class="two"><div class="f"><label for="uN">Name</label><input id="uN" value="${esc(u.name)}" placeholder="z. B. Müller – Malerbetrieb"></div><div class="f"><label for="uE">E-Mail *</label><input id="uE" type="email" value="${esc(u.email)}" autocomplete="off"></div></div>
   <div class="f"><label for="uR">Rolle</label><select id="uR" ${self?'disabled':''}>${Object.entries(RL).map(([k,l])=>`<option value="${k}" ${u.role===k?'selected':''}>${l}</option>`).join('')}</select></div>
-  <div class="f" id="uFw"><label for="uF">Firma – der Nachunternehmer sieht nur Mängel dieser Firma</label>${firmen().length?selHtml('uF',u.firma,firmen().map(fOpt),{free:false,ph:'– Firma wählen –'}):`<input id="uF" list="uFl" value="${esc(u.firma)}"><datalist id="uFl">${firms.map(f=>`<option value="${esc(f)}">`).join('')}</datalist><p class="hint">Tipp: Firmen unter „Stammdaten“ anlegen, dann erscheint hier eine Auswahlliste.</p>`}</div>
-  <div class="f" id="uPw"><label>Projekte</label><label class="ck"><input type="checkbox" id="uAll" ${all?'checked':''}>Alle Projekte bearbeiten, auch künftige</label><div id="uPl"></div></div>
+  <div class="f"><label for="uFk">Funktion *</label><select id="uFk"></select><p class="hint" id="uFkH" style="margin:4px 2px 0"></p></div>
+  <div class="f" id="uFw"><label for="uF">Firma – der Nachunternehmer sieht Mängel, Unterlagen und Protokolle dieser Firma sowie Mängel, bei denen er zuständige Person ist</label>${firmen().length?selHtml('uF',u.firma,firmen().map(fOpt),{free:false,ph:'– Firma wählen –'}):`<input id="uF" list="uFl" value="${esc(u.firma)}"><datalist id="uFl">${firms.map(f=>`<option value="${esc(f)}">`).join('')}</datalist><p class="hint">Tipp: Firmen unter „Stammdaten“ anlegen, dann erscheint hier eine Auswahlliste.</p>`}</div>
+  <div class="f" id="uPw"><label>Projekte</label><label class="ck"><input type="checkbox" id="uAll" ${all||u.projects_ro==='*'?'checked':''}><span id="uAllL">Alle Projekte, auch künftige</span></label><div id="uPl"></div></div>
   ${n?'<label class="ck"><input type="checkbox" id="uInv" checked>Einladung per E-Mail senden – der Nutzer legt sein Passwort selbst fest</label>':''}
   <div class="f" id="uPf"><label for="uP">${n?'Passwort * (mind. 8 Zeichen)':'Neues Passwort (leer lassen = unverändert)'}</label><input id="uP" type="text" autocomplete="new-password" value="${n?esc(genPw()):''}"></div>
   ${n?'<p class="hint" id="uPh">Ohne Einladung: Passwort dem Nutzer getrennt vom Link mitteilen (z. B. per SMS).</p>':'<button class="btn" id="uSend">Einladung / Passwort-Link erneut senden</button>'}
   </div><div class="foot">${n||self?'<span></span>':'<button class="btn red" id="ufDel">Nutzer löschen</button>'}<button class="btn y" id="ufOk">${n?'Anlegen':'Speichern'}</button></div>`);
   S.sheetClose=closeSheet;$('#ufX').onclick=openUsers;
   const cur={};[...S.projects].forEach(p=>cur[p.id]=lvOf({...u,role:u.role==='admin'?'mitarbeiter':u.role,projects:u.projects==='*'?'':u.projects},p.id));
-  const drawPl=()=>{const r=$('#uR').value;$('#uPl').innerHTML=[...S.projects].sort((a,b)=>deCmp(pTitle(a),pTitle(b))).map(p=>`<div class="rr"><span><b>${esc(pTitle(p))}</b>${pSub(p)?`<small>${esc(pSub(p))}</small>`:''}</span><select data-pid="${esc(p.id)}" class="lv-${cur[p.id]||'no'}" aria-label="Recht für ${esc(pTitle(p))}">${lvOpts(r,cur[p.id])}</select></div>`).join('')||'<p class="hint">Noch keine Projekte.</p>';
+  const drawPl=()=>{const r=$('#uR').value,fk=$('#uFk')?$('#uFk').value:'';$('#uPl').innerHTML=[...S.projects].sort((a,b)=>deCmp(pTitle(a),pTitle(b))).map(p=>`<div class="rr"><span><b>${esc(pTitle(p))}</b>${pSub(p)?`<small>${esc(pSub(p))}</small>`:''}</span><select data-pid="${esc(p.id)}" class="lv-${cur[p.id]||'no'}" aria-label="Recht für ${esc(pTitle(p))}">${lvOpts(r,cur[p.id],fk)}</select></div>`).join('')||'<p class="hint">Noch keine Projekte.</p>';
     $('#uPl').querySelectorAll('[data-pid]').forEach(x=>x.onchange=()=>{cur[x.dataset.pid]=x.value;x.className='lv-'+(x.value||'no')})};
-  const vis=()=>{const r=$('#uR').value;$('#uFw').hidden=r!=='nachunternehmer';$('#uPw').hidden=r==='admin';$('#uPl').hidden=$('#uAll').checked;drawPl()};
+  const FKH={Projektleitung:'Bearbeitet alle zugewiesenen Projekte.',Beobachter:'Sieht alle zugewiesenen Projekte, ändert nichts.',Admin:'Sieht und bearbeitet alles.'};
+  let lastF=u.funktion||'';const drawFk=()=>{const r=$('#uR').value;const L=FUNK_ROLE[r]||[];const f=L.includes(lastF)?lastF:(r==='admin'?'Admin':lastF&&!FUNK.includes(lastF)?lastF:'');$('#uFk').innerHTML=(f?'':'<option value="">– Funktion wählen –</option>')+funkOpts(r,f);
+    $('#uFkH').textContent=FKH[$('#uFk').value]||(r==='nachunternehmer'?'Sieht nur, was ihn betrifft: Mängel, Unterlagen und Protokolle seiner Firma und Mängel, bei denen er zuständige Person ist.':'')};
+  const funkNow=()=>$('#uFk').value;
+  const vis=()=>{const r=$('#uR').value;drawFk();$('#uFw').hidden=r!=='nachunternehmer';$('#uPw').hidden=r==='admin';$('#uPl').hidden=$('#uAll').checked;
+    $('#uAllL').textContent=r==='mitarbeiter'&&funkNow()==='Beobachter'?'Alle Projekte ansehen, auch künftige':r==='nachunternehmer'?'Alle Projekte, auch künftige':'Alle Projekte bearbeiten, auch künftige';drawPl()};
   const vis2=()=>{const inv=$('#uInv');if(inv){$('#uPf').hidden=inv.checked;$('#uPh').hidden=inv.checked}};
   if($('#uInv'))$('#uInv').onchange=vis2;vis2();
   if($('#uSend'))$('#uSend').onclick=async()=>{try{await pb.collection('users').requestPasswordReset(u.email);toast(`Mail an ${u.email} gesendet`,4000)}catch(e){toast('Mail konnte nicht gesendet werden – Mail-Einstellungen in der Verwaltung prüfen.',6000)}};
-  $('#uR').onchange=vis;$('#uAll').onchange=vis;vis();
+  $('#uR').onchange=()=>{lastF='';vis()};$('#uAll').onchange=vis;
+  $('#uFk').onchange=()=>{const was=mLv(lastF),now=mLv(funkNow());lastF=funkNow();if($('#uR').value==='mitarbeiter'&&was!==now)Object.keys(cur).forEach(k=>{if(cur[k])cur[k]=now});vis()};vis();
   $('#ufOk').onclick=async()=>{
     const inv=n&&$('#uInv')&&$('#uInv').checked;
     const role=$('#uR').value,email=$('#uE').value.trim(),pw=inv?genPw()+genPw():$('#uP').value,firma=$('#uF').value.trim();
     if(!/^\S+@\S+\.\S+$/.test(email)){toast('Bitte eine gültige E-Mail eingeben');return}
-    if(role==='nachunternehmer'&&!firma){toast('Für Nachunternehmer bitte die Firma eintragen');return}
+    const funktion=funkNow();if(!funktion){toast('Bitte eine Funktion wählen');return}
+    if(role==='nachunternehmer'&&!firma&&!$('#uN').value.trim()){toast('Ohne Firma braucht der Nachunternehmer einen Namen (wie in den Stammdaten), sonst sieht er nichts');return}
     if((n||pw)&&pw.length<8){toast('Passwort: mindestens 8 Zeichen');return}
     const ids=lv=>Object.keys(cur).filter(k=>role==='nachunternehmer'?!!cur[k]:cur[k]===lv).join(',');
-    const projects=$('#uAll').checked?'*':ids('rw');
-    const body={name:$('#uN').value.trim(),email,firma:role==='nachunternehmer'?firma:'',projects:role==='admin'?'':projects,projects_ro:role==='mitarbeiter'&&!$('#uAll').checked?ids('ro'):'',verified:true};
+    const obs=role==='mitarbeiter'&&funktion==='Beobachter',allP=$('#uAll').checked;
+    const asg=Object.keys(cur).filter(k=>!!cur[k]).join(',');
+    const projects=role==='admin'||obs?'':allP?'*':ids('rw');
+    const projects_ro=role!=='mitarbeiter'?'':obs?(allP?'*':asg):(allP?'':ids('ro'));
+    const body={name:$('#uN').value.trim(),email,funktion,firma:role==='nachunternehmer'?firma:'',projects,projects_ro,verified:true};
     if(!self)body.role=role;if(pw){body.password=pw;body.passwordConfirm=pw}
     $('#ufOk').disabled=true;
     try{if(n)await pb.collection('users').create({...body,emailVisibility:false});else await pb.collection('users').update(u.id,body);
@@ -1153,13 +1169,13 @@ function genPw(){const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ234567
 
 /* ---------- Projektrechte ---------- */
 async function openRights(){const pb=window.__pb;
-  openSheet(`<div class="sh"><h2>Projektrechte</h2><button class="btn" id="rX">Zurück</button></div><div class="sb"><p class="hint">Admins sehen und bearbeiten alles. Für Mitarbeiter und Nachunternehmer legst du hier je Projekt fest, wer es sieht. „Nur ansehen“: Pläne, Mängel, Unterlagen und Protokoll lesen und PDFs erstellen, aber nichts ändern. Nachunternehmer sehen im freigegebenen Projekt nur die Mängel ihrer Firma. Änderungen gelten sofort.</p><div id="rB"><p class="hint">Wird geladen …</p></div></div>`);
+  openSheet(`<div class="sh"><h2>Projektrechte</h2><button class="btn" id="rX">Zurück</button></div><div class="sb"><p class="hint">Admins sehen und bearbeiten alles. Für Mitarbeiter und Nachunternehmer legst du hier je Projekt fest, wer es sieht. Was sie dort dürfen, ergibt sich aus der Funktion: Projektleitung bearbeitet, Beobachter sieht nur (lesen und PDFs erstellen). Nachunternehmer sehen im freigegebenen Projekt nur, was ihre Firma betrifft, und Mängel, bei denen sie zuständige Person sind. Änderungen gelten sofort.</p><div id="rB"><p class="hint">Wird geladen …</p></div></div>`);
   S.sheetClose=closeSheet;$('#rX').onclick=openUsers;
   let L;try{L=(await pb.collection('users').getFullList({sort:'name,email'})).filter(u=>u.role&&u.role!=='admin')}catch(e){$('#rB').innerHTML='<p class="hint">Nutzer konnten nicht geladen werden.</p>';return}
   const draw=()=>{const box=$('#rB');if(!box)return;
     if(!L.length){box.innerHTML='<p class="hint">Es gibt noch keine Mitarbeiter oder Nachunternehmer. Lege sie unter „Nutzer“ an.</p>';return}
     box.innerHTML=[...S.projects].sort((a,b)=>deCmp(pTitle(a),pTitle(b))).map(p=>{const n=L.filter(u=>lvOf(u,p.id)).length;return `<div class="box rbox"><h3>${esc(pTitle(p))}</h3>${pSub(p)?`<p class="hint" style="margin:0">${esc(pSub(p))}</p>`:''}<p class="hint" style="margin:2px 0 4px">${n} von ${L.length} Nutzern mit Zugriff · Admins immer</p>`+
-      L.map(u=>{const lv=lvOf(u,p.id),all=u.projects==='*';return `<div class="rr"><span><b>${esc(u.name||u.email)}</b><small>${esc(RL[u.role]||u.role)}${u.firma?' · '+esc(u.firma):''}</small></span>${all?`<small>alle Projekte (im Nutzer ändern)</small>`:`<select data-u="${esc(u.id)}" data-p="${esc(p.id)}" class="lv-${lv||'no'}" aria-label="Recht ${esc(u.name||u.email)} für ${esc(pTitle(p))}">${lvOpts(u.role,lv)}</select>`}</div>`}).join('')+'</div>'}).join('')||'<p class="hint">Noch keine Projekte.</p>';
+      L.map(u=>{const lv=lvOf(u,p.id),all=u.projects==='*';return `<div class="rr"><span><b>${esc(u.name||u.email)}</b><small>${esc(RL[u.role]||u.role)}${u.funktion?' · '+esc(u.funktion):''}${u.firma?' · '+esc(u.firma):''}</small></span>${all||u.projects_ro==='*'?`<small>alle Projekte (im Nutzer ändern)</small>`:`<select data-u="${esc(u.id)}" data-p="${esc(p.id)}" class="lv-${lv||'no'}" aria-label="Recht ${esc(u.name||u.email)} für ${esc(pTitle(p))}">${lvOpts(u.role,lv,u.funktion)}</select>`}</div>`}).join('')+'</div>'}).join('')||'<p class="hint">Noch keine Projekte.</p>';
     box.querySelectorAll('select[data-u]').forEach(x=>x.onchange=async()=>{const u=L.find(y=>y.id===x.dataset.u),pid=x.dataset.p,v=x.value;
       const rw=new Set(idsOf(u.projects)),ro=new Set(idsOf(u.projects_ro));rw.delete(pid);ro.delete(pid);if(v==='rw')rw.add(pid);if(v==='ro')ro.add(pid);
       const body={projects:[...rw].join(','),projects_ro:u.role==='mitarbeiter'?[...ro].join(','):''};x.disabled=true;
@@ -1208,14 +1224,15 @@ function gewerkForm(x,n){
 }
 const KAT=['Bauherr / Auftraggeber','Generalunternehmer / GÜ','Nachunternehmer / Handwerker','Planer / Fachplaner','Sonstige'];
 const firmenKat=k=>{const all=firmen(),m=all.filter(f=>f.kategorie===k);return {list:m.length?m:all,fallback:!m.length}};
-const FUNK=['Bauherr','Auftraggeber','Bauleitung','Projektleitung','Architekt','Fachplaner','Sachverständiger','Objektverwaltung','Ansprechpartner Firma'];
+const FUNK_ROLE={mitarbeiter:['Projektleitung','Beobachter'],nachunternehmer:['Bauleitung','Architekt','Fachplaner','Sachverständiger','Objektverwaltung','Ansprechpartner Firma'],admin:['Admin']};
+const FUNK=[...FUNK_ROLE.mitarbeiter,...FUNK_ROLE.nachunternehmer,...FUNK_ROLE.admin];
 function stammForm(x,typ){const n=!x;x=x||{typ,name:''};const fi=typ==='firma',ge=typ==='gewerk';
   if(ge)return gewerkForm(x,n);
   openSheet(`<div class="sh"><h2>${n?(fi?'Neue Firma':'Neue Person'):esc(x.name)}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
   <div class="f"><label for="sfN">${fi?'Firmenname *':'Name *'}</label><input id="sfN" value="${esc(x.name)}" placeholder="${fi?'z. B. Malerbetrieb Müller GmbH':'z. B. Max Mustermann'}"></div>
   ${fi?`<div class="f"><label for="sfK">Kategorie</label><select id="sfK"><option value="">– bitte wählen –</option>${KAT.map(k=>`<option ${x.kategorie===k?'selected':''}>${k}</option>`).join('')}</select></div>`:''}
   ${fi?`<div class="two"><div class="f"><label for="sfG">Gewerk</label>${selHtml('sfG',x.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– kein Gewerk –'})}</div><div class="f"><label for="sfA">Ansprechpartner</label>${selHtml('sfA',x.ansprechpartner,personen().sort((a,b)=>((b.firma&&b.firma===x.name)-(a.firma&&a.firma===x.name))||deCmp(a.name,b.name)).map(pOpt),{ph:'– keine Person –'})}</div></div>`
-     :`<div class="two"><div class="f"><label for="sfR">Funktion</label><input id="sfR" list="sfRl" value="${esc(x.funktion)}"><datalist id="sfRl">${FUNK.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div><div class="f"><label for="sfFi">Firma</label><input id="sfFi" list="sfFl" value="${esc(x.firma)}"><datalist id="sfFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist></div></div>`}
+     :`<div class="two"><div class="f"><label for="sfR">Funktion</label><select id="sfR"><option value="">– keine Funktion –</option>${[...FUNK,...(x.funktion&&!FUNK.includes(x.funktion)?[x.funktion]:[])].map(g=>`<option ${x.funktion===g?'selected':''}>${esc(g)}</option>`).join('')}</select></div><div class="f"><label for="sfFi">Firma</label><input id="sfFi" list="sfFl" value="${esc(x.firma)}"><datalist id="sfFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist></div></div>`}
   <div class="two"><div class="f"><label for="sfE">E-Mail</label><input id="sfE" type="email" value="${esc(x.email)}"></div><div class="f"><label for="sfT">Telefon</label><input id="sfT" type="tel" value="${esc(x.telefon)}"></div></div>
   ${fi?`<div class="f"><label for="sfAd">Anschrift</label><input id="sfAd" value="${esc(x.adresse)}" placeholder="Straße, PLZ Ort"></div>`:''}
   <div class="f"><label for="sfNo">Notiz</label><textarea id="sfNo" style="min-height:64px" placeholder="z. B. Schwerpunkte, Erreichbarkeit">${esc(x.notiz)}</textarea></div>

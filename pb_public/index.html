@@ -100,6 +100,8 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .pin.sel{outline:3px solid var(--y)}
 .s-offen{background:var(--s-offen)}.s-arbeit{background:var(--s-arbeit)}.s-erledigt{background:var(--s-erledigt)}.s-abgenommen{background:var(--s-abgenommen)}
 .hint{font-size:14px;color:var(--mut);margin:8px 2px}
+.av{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;flex:none}
+#lo .av{width:30px;height:30px;margin:0}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:12px}
 .filters input,.filters select,.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
 .rows{display:flex;flex-direction:column;gap:8px}
@@ -326,6 +328,11 @@ async function upload(blob){if(!S.assets)throw new Error('Upload in dieser Ansic
 function dropAsset(id){if(id&&S.assets)S.assets.delete(id).catch(()=>{})}
 
 /* ---------- header & routing ---------- */
+/* Avatare: nur anzeigen, wenn beim Nutzer ein Bild hinterlegt ist */
+async function loadAv(){try{const r=await window.__pb.send('/api/ba/avatare',{});S.av=r.items||[]}catch(e){S.av=[]}}
+const avUrl=x=>`/api/files/users/${encodeURIComponent(x.id)}/${encodeURIComponent(x.avatar)}?thumb=100x100`;
+const avFind=(id,name)=>{const L=S.av||[];const n=String(name||'').toLowerCase();return L.find(x=>id&&x.id===id)||(n?L.find(x=>(x.name||'').toLowerCase()===n||(x.email||'').toLowerCase()===n):null)};
+const avImg=(id,name,sz)=>{const x=avFind(id,name);return x?`<img class="av" src="${esc(avUrl(x))}" alt="" ${sz?`style="width:${sz}px;height:${sz}px"`:''}>`:''};
 function setHeader(t,s,back,actions){$('#hT').textContent=t;$('#hS').textContent=(back&&isRO()?'👁 Nur ansehen · ':'')+(s||'');$('#back').hidden=!back;$('#hA').innerHTML=actions||''}
 $('#back').onclick=()=>closeProject();
 $('#homeBtn').onclick=async()=>{if(!$('#modal').hidden&&S.sheetClose)await S.sheetClose();closeDlg();if(S.pid)closeProject();else{render();window.scrollTo(0,0)}};
@@ -343,7 +350,7 @@ function barHtml(c){const t=c.total||0;if(!t)return '<div class="bar"></div>';re
 function legHtml(c){return `<div class="leg">${ST.map(([k,l])=>`<span><i class="dot s-${k}"></i>${l} <b>${c[k]||0}</b></span>`).join('')}${c.late?`<span class="late">${c.late} überfällig</span>`:''}</div>`}
 const flagArt=`<svg viewBox="0 0 320 170" aria-hidden="true"><rect x="10" y="20" width="300" height="140" rx="6" fill="#fff" stroke="#c9cbc6" stroke-width="2"/><path d="M30 40h120v60H30zM150 40h140v100H150zM30 100h120v40H30z" fill="none" stroke="#002D67" stroke-width="4"/><path d="M95 100v-18M215 40v30" stroke="#002D67" stroke-width="3"/><g transform="translate(88 70)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#e5484d" stroke="#fff" stroke-width="3"/></g><g transform="translate(240 112)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#f08c00" stroke="#fff" stroke-width="3"/></g><g transform="translate(70 128)"><path d="M0 0a14 14 0 1 1 14 14H0z" transform="rotate(-45)" fill="#1f9d63" stroke="#fff" stroke-width="3"/></g></svg>`;
 function renderHome(){
-  setHeader('Projekte',S.projects.length?`${S.projects.length} Projekt${S.projects.length>1?'e':''}`:'Projekte',false,(window.__logout?'<button class="btn ghost" id="lo" aria-label="Abmelden" title="Abmelden">⏻</button>':'')+(isAdmin()&&window.__pb?'<button class="btn ghost" id="usrBtn">Rechteverwaltung</button>':'')+(!isNU()&&ROLE()?'<button class="btn ghost" id="stBtn">Stammdaten</button><button class="btn ghost" id="poBtn">Postausgang<span id="poN"></span></button>':'')+'<button class="btn ghost" id="dueBtn">Fristen</button>'+(isAdmin()?'<button class="btn y" id="newProj">+ Projekt</button>':''));
+  setHeader('Projekte',S.projects.length?`${S.projects.length} Projekt${S.projects.length>1?'e':''}`:'Projekte',false,(window.__logout?`<button class="btn ghost" id="lo" aria-label="Abmelden" title="Abmelden${ME().name?' ('+esc(ME().name)+')':''}">${ME().avatar?`<img class="av" src="${esc(avUrl(ME()))}" alt="">`:'⏻'}</button>`:'')+(isAdmin()&&window.__pb?'<button class="btn ghost" id="usrBtn">Rechteverwaltung</button>':'')+(!isNU()&&ROLE()?'<button class="btn ghost" id="stBtn">Stammdaten</button><button class="btn ghost" id="poBtn">Postausgang<span id="poN"></span></button>':'')+'<button class="btn ghost" id="dueBtn">Fristen</button>'+(isAdmin()?'<button class="btn y" id="newProj">+ Projekt</button>':''));
   if($('#lo'))$('#lo').onclick=async()=>{if(await ask(`Abmelden${ME().email?' ('+ME().email+')':''}?`,'Abmelden'))window.__logout()};
   if($('#usrBtn'))$('#usrBtn').onclick=openUsers;if($('#poBtn')){$('#poBtn').onclick=openPost;poCount()}if($('#stBtn'))$('#stBtn').onclick=()=>openStamm();
   if($('#newProj'))$('#newProj').onclick=()=>projForm();$('#dueBtn').onclick=openDue;
@@ -493,7 +500,7 @@ function openDefect(id,init){
     const pl=S.plans.find(p=>p.id===E.planId);
   openSheet(`<div class="sh"><h2>Mangel #${esc(E.nr)}</h2><button class="btn y" id="dOk">Fertig</button></div><div class="sb">
   <div class="seg" id="dSt">${ST.map(([k,l])=>`<button data-s="${k}" class="${E.status===k?'on s-'+k:''}">${l}</button>`).join('')}</div>
-  <p class="dmeta">${E.created?`Angelegt ${E.erstelltVon?'von <b>'+esc(E.erstelltVon)+'</b> ':''}am ${esc(new Date(E.created).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}`:''}</p>
+  <p class="dmeta">${E.created?`Angelegt ${E.erstelltVon?'von '+avImg(E.erstelltVonId,E.erstelltVon,20)+'<b>'+esc(E.erstelltVon)+'</b> ':''}am ${esc(new Date(E.created).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}))}`:''}</p>
   <div class="f"><div class="lrow"><label for="dT">Kurzbezeichnung</label><button class="mini" id="dTpl">Vorlage</button><button class="mini" data-mic="dT" aria-label="Kurzbezeichnung diktieren">🎤</button></div><input id="dT" data-k="titel" value="${esc(E.titel)}" placeholder="z. B. Fliesenfuge gerissen"></div>
   <div class="f"><div class="lrow"><label for="dB">Beschreibung</label><button class="mini" data-mic="dB" aria-label="Beschreibung diktieren">🎤 Diktieren</button></div><textarea id="dB" data-k="beschreibung" placeholder="Was, wo, Umfang …">${esc(E.beschreibung)}</textarea></div>
   <div class="photos" id="dPh"></div>
@@ -651,7 +658,7 @@ function openUnt(id,init){
   $('#udSt').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setSt(b.dataset.s)};
   if($('#udDel'))$('#udDel').onclick=async()=>{if(!await ask(`Position ${E.nr} „${E.titel}“${E.dateien.length?' mit Dateien':''} löschen?`,'Löschen',true))return;clearTimeout(tmrU[id]);delete pendU[id];await chains[id];E.dateien.forEach(f=>dropAsset(f.id));colU().doc(id).delete().catch(e=>toast(errMsg(e)));closeSheet()};
   const renderF=()=>{const box=$('#udF');if(!box)return;
-    box.innerHTML=E.dateien.map((f,i)=>`<div class="ti"><button data-fo="${i}"><b>${/pdf/i.test(f.type||'')?'📄':'🖼'} ${esc(f.name||'Datei '+(i+1))}</b><small>${esc([f.size&&(f.size<1048576?Math.max(1,Math.round(f.size/1024))+' KB':(f.size/1048576).toFixed(1).replace('.',',')+' MB'),f.at&&'hochgeladen '+new Date(f.at).toLocaleDateString('de-DE')+(f.von?' von '+f.von:'')].filter(Boolean).join(' · '))}</small></button>${nu?'<span></span>':`<button class="mini" data-fx="${i}" aria-label="Datei entfernen">✕</button>`}</div>`).join('')+'<button class="btn" id="udAdd">+ Datei hinterlegen</button>';
+    box.innerHTML=E.dateien.map((f,i)=>`<div class="ti"><button data-fo="${i}"><b>${/pdf/i.test(f.type||'')?'📄':'🖼'} ${esc(f.name||'Datei '+(i+1))}</b><small>${esc([f.size&&(f.size<1048576?Math.max(1,Math.round(f.size/1024))+' KB':(f.size/1048576).toFixed(1).replace('.',',')+' MB'),f.at&&'hochgeladen '+new Date(f.at).toLocaleDateString('de-DE')+(f.von?' von '+f.von:'')].filter(Boolean).join(' · '))}${f.von?' '+avImg('',f.von,16):''}</small></button>${nu?'<span></span>':`<button class="mini" data-fx="${i}" aria-label="Datei entfernen">✕</button>`}</div>`).join('')+'<button class="btn" id="udAdd">+ Datei hinterlegen</button>';
     box.querySelectorAll('[data-fo]').forEach(b=>b.onclick=()=>window.open(blobUrl(E.dateien[+b.dataset.fo].id),'_blank'));
     box.querySelectorAll('[data-fx]').forEach(b=>b.onclick=async()=>{const k=+b.dataset.fx;const f=E.dateien[k];if(!await ask(`Datei „${f.name||'Datei'}“ entfernen?`,'Entfernen',true))return;E.dateien=E.dateien.filter((_,j)=>j!==k);saveUnt(id,{dateien:E.dateien},true);dropAsset(f.id);renderF()});
     $('#udAdd').onclick=()=>{const inp=$('#fDoc');inp.value='';inp.onchange=async()=>{const fs=[...inp.files];let ok=0;
@@ -774,7 +781,7 @@ let prChain=Promise.resolve();
 function protSave(id,patch){const x=S.prot.find(y=>y.id===id);if(x)Object.assign(x,patch);prChain=prChain.then(()=>colPr().doc(id).update(patch)).catch(e=>toast(errMsg(e)));return prChain}
 function openProt(id){const a=S.prot.find(x=>x.id===id);if(!a)return;const p=proj();const o=a.opt||{};const F=protFirmen();const ro=a.status==='versendet';
   const sh=openSheet(`<div class="sh"><h2>Protokoll Nr. ${a.nr||''}${a.firma?' – '+esc(a.firma):''}</h2><button class="btn" id="prX">Schließen</button></div><div class="sb">
-  <div class="loc" style="margin-bottom:8px">${pstPill(a.status)}<span class="hint" style="flex:1">${a.versendetAm?'versendet am '+new Date(a.versendetAm).toLocaleString('de-DE'):a.erstelltVon?'angelegt von '+esc(a.erstelltVon):''}</span></div>
+  <div class="loc" style="margin-bottom:8px">${pstPill(a.status)}<span class="hint" style="flex:1">${a.versendetAm?'versendet am '+new Date(a.versendetAm).toLocaleString('de-DE'):a.erstelltVon?'angelegt von '+avImg('',a.erstelltVon,18)+esc(a.erstelltVon):''}</span></div>
   ${ro?'<div class="note">Dieses Protokoll wurde bereits versendet. Änderungen setzen den Status auf „Entwurf“ zurück.</div>':''}
   <div class="box"><div class="two"><div class="f"><label for="prT">Art des Protokolls</label><select id="prT" data-a="titel">${PTIT.map(t=>`<option ${a.titel===t?'selected':''}>${t}</option>`).join('')}</select></div>
    <div class="f"><label for="prF">Firma</label><select id="prF" data-a="firma"><option value="">Gesamtprojekt (ohne Firma)</option>${[...new Set([...F,a.firma].filter(Boolean))].map(f=>`<option ${a.firma===f?'selected':''}>${esc(f)}</option>`).join('')}</select></div></div></div>
@@ -1065,7 +1072,7 @@ async function openUsers(){
   const box=$('#uB');if(!box)return;
   const pn=u=>{if(u.role==='admin')return 'alle Projekte (Admin)';if(u.projects==='*')return u.role==='nachunternehmer'?'alle Projekte':'alle Projekte bearbeiten';const nm=v=>idsOf(v).map(i=>S.projects.find(p=>p.id===i)).filter(Boolean).map(pTitle);const rw=nm(u.projects),ro=u.role==='mitarbeiter'?nm(u.projects_ro):[];
     return [rw.length&&(u.role==='nachunternehmer'?'':'bearbeiten: ')+rw.join(', '),ro.length&&'ansehen: '+ro.join(', ')].filter(Boolean).join(' · ')||'keine Projekte'};
-  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: je Projekt „Nur ansehen“ oder „Bearbeiten“ · Nachunternehmer: nur Mängel seiner Firma, darf Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span><b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}</span>`:'<span class="pill warn">keine Rolle</span>'}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
+  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: je Projekt „Nur ansehen“ oder „Bearbeiten“ · Nachunternehmer: nur Mängel seiner Firma, darf Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span>${u.avatar?`<img class="av" src="${esc(avUrl(u))}" alt="" style="width:28px;height:28px">`:''}<b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}</span>`:'<span class="pill warn">keine Rolle</span>'}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
   box.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>userForm(L.find(u=>u.id===b.dataset.u)));
 }
 async function userForm(u){
@@ -1223,7 +1230,7 @@ async function importAll(file){
   const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
   const lt=setTimeout(()=>{if(!S.loaded)app.innerHTML='<div class="note">Die Daten sind gerade nicht erreichbar. Bitte Verbindung prüfen – die Seite versucht es weiter.</div>'},10000);
   const [db,user,assets,downloads,dict]=await Promise.all(['db','user','assets','downloads','dictation'].map(use));initDict(dict);
-  S.db=db;S.assets=assets;S.downloads=downloads;
+  S.db=db;S.assets=assets;if(window.__pb)loadAv().then(()=>{if(S.av.length&&S.pid&&(S.tab==='report'))renderTab()});S.downloads=downloads;
   const uid=user?await user.id().catch(()=>null):null;
   if(!db||!uid){clearTimeout(lt);app.innerHTML='<div class="note"><b>Speicher nicht verfügbar.</b><br>Bitte neu anmelden oder Verbindung zum Server prüfen.</div>';return}
   S.uid=uid;S.colP=db.doc('data/users/'+uid+'/app').collection('projects');S.colT=db.doc('data/users/'+uid+'/app').collection('templates');

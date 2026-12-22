@@ -833,7 +833,8 @@ function openProt(id){const a=S.prot.find(x=>x.id===id);if(!a)return;const p=pro
   $('#prPdf').onclick=async()=>{const btn=$('#prPdf');btn.disabled=true;await prChain;const op=a.opt||{};
     const r=await makeReport(a,{title:a.titel||'Abnahmeprotokoll',st:op.st||'',fi:a.firma||'',gw:'',plans:op.plans!==false,loc:op.loc!==false,photos:op.photos!==false,sig:true,unt:op.unt!==false},m=>$('#prH').textContent=m);
     if(!r){btn.disabled=false;return}
-    try{const old=a.pdf;const pid=await upload(new File([r.blob],r.fname,{type:'application/pdf'}));await protSave(id,{pdf:pid,pdfName:r.fname,pdfAt:Date.now(),status:a.sigAG&&a.sigAN?'unterschrieben':'entwurf'});dropAsset(old);toast('PDF gespeichert');openProt(id)}catch(e){toast(errMsg(e));btn.disabled=false}};
+    try{const old=a.pdf;const pid=await upload(new File([r.blob],r.fname,{type:'application/pdf'}));await protSave(id,{pdf:pid,pdfName:r.fname,pdfAt:Date.now(),status:a.sigAG&&a.sigAN?'unterschrieben':'entwurf'});dropAsset(old);
+      if(a.sigAG&&a.sigAN&&await protDraft(a))toast('PDF gespeichert – Mail-Entwurf mit Anhang liegt im Postausgang',5000);else toast('PDF gespeichert');openProt(id)}catch(e){toast(errMsg(e));btn.disabled=false}};
   if($('#prDl'))$('#prDl').onclick=()=>window.open(blobUrl(a.pdf),'_blank');
   if($('#prMail'))$('#prMail').onclick=()=>protMail(a);
   $('#prDel').onclick=async()=>{if(!await ask(`Protokoll Nr. ${a.nr} wirklich löschen? Das gespeicherte PDF und die Unterschriften werden entfernt.`,'Löschen',true))return;
@@ -847,6 +848,16 @@ function verteilerFirmen(firma){const p=proj();const st=S.stamm||[];
     if(f)add(f.name,f.email,'Firma');personen().filter(x=>x.firma===n).forEach(x=>add(x.name,x.email,x.funktion||''));
     const rolle=n===p.ag?'Auftraggeber':n===p.an?'Auftragnehmer / GU':(p.firmen||[]).includes(n)?'beteiligt':'';
     return {name:n,rolle,adr,on:n===firma}})}
+/* Nach dem Unterschreiben: Entwurf mit PDF-Anhang im Postausgang (Firma des Protokolls vorausgewählt, AG/GU zum Zuschalten) */
+async function protDraft(a){try{const pb=window.__pb;
+  const old=await pb.collection('docs').getFullList({filter:pb.filter('kind="mail" && data.protokollId={:p} && data.status="entwurf"',{p:a.id})});
+  const F=verteilerFirmen(a.firma);const an=[],seen=new Set();F.forEach(f=>f.adr.forEach(x=>{const k=x.email.toLowerCase();if(seen.has(k))return;seen.add(k);an.push({name:x.name,email:x.email,rolle:f.name,aktiv:a.firma?f.name===a.firma:true})}));
+  if(!an.some(x=>x.aktiv!==false))return false;const p=proj();
+  const d={status:'entwurf',anlass:'protokoll',protokollId:a.id,anhang:a.pdf,anhangName:a.pdfName||`Protokoll_${a.nr}.pdf`,an,
+    betreff:`${a.titel||'Protokoll'} Nr. ${a.nr} – ${pTitle(p)}${a.firma?' – '+a.firma:''}`,
+    text:`Guten Tag,\n\nanbei erhalten Sie das ${a.titel||'Protokoll'} Nr. ${a.nr}${a.datum?' vom '+fmtD(a.datum):''} zum Bauvorhaben ${pTitle(p)}${a.firma?' für die Firma '+a.firma:''} als PDF.\n\nMit freundlichen Grüßen\n${ME().name||''}`,created:Date.now(),erstelltVon:ME().name||ME().email||''};
+  if(old.length){await pb.collection('docs').update(old[0].id,{data:{...old[0].data,anhang:a.pdf,anhangName:d.anhangName}})}else{await pRef().collection('mails').doc().set(d)}
+  poCount();return true}catch(e){console.warn(e);return false}}
 function protMail(a){const p=proj();const F=verteilerFirmen(a.firma);if(!a.firma&&F.length)F.forEach(f=>f.on=true);
   const txt=`Guten Tag,\n\nanbei erhalten Sie das ${a.titel||'Protokoll'} Nr. ${a.nr}${a.datum?' vom '+fmtD(a.datum):''} zum Bauvorhaben ${pTitle(p)}${a.firma?' für die Firma '+a.firma:''} als PDF.\n\nMit freundlichen Grüßen\n${ME().name||''}`;
   const b=dlg(`<p><b>Protokoll per E-Mail verteilen</b></p>
@@ -883,6 +894,7 @@ async function openPost(){const pb=window.__pb;
   if(!L.length){box.innerHTML=`<p class="hint">${S.poHist?'Noch keine gesendeten Mails.':'Keine Mails zum Senden. Entwürfe entstehen automatisch bei Zuweisung einer Person, bei Statusänderungen und vor Fristablauf – gesendet wird erst nach deiner Freigabe.'}</p>`;return}
   box.innerHTML=(S.poHist?'':`<div class="loc" style="margin-bottom:8px"><span class="hint" style="flex:1">${L.length} Mail${L.length>1?'s':''} warten auf Freigabe</span><button class="btn y" id="poAll">Alle senden</button></div>`)+L.map(r=>{const d=r.data||{};return `<div class="box" data-m="${esc(r.id)}"><div class="loc"><b style="flex:1">${esc(d.betreff||'(ohne Betreff)')}</b><span class="pill">${esc(AN[d.anlass]||d.anlass||'')}</span></div>
    <p class="hint" style="margin:2px 0 6px">${esc(PT[r.project]||'')}${S.poHist?` · gesendet ${d.gesendetAm?new Date(d.gesendetAm).toLocaleString('de-DE'):''}${d.gesendetVon?' von '+esc(d.gesendetVon):''} an ${esc((d.gesendetAn||[]).join(', '))}`:` · vorbereitet ${new Date(d.created||Date.parse(r.created)).toLocaleString('de-DE')}`}</p>
+   ${d.anhang?`<p class="hint" style="margin:0 0 6px">📎 Anhang: <a href="${esc(blobUrl(d.anhang))}" target="_blank">${esc(d.anhangName||'PDF')}</a></p>`:''}
    ${S.poHist?'':`<div>${(d.an||[]).map((x,i)=>`<label class="ck" style="margin:4px 0"><input type="checkbox" data-r="${i}" ${x.aktiv===false?'':'checked'}> <span>${esc(x.name)} &lt;${esc(x.email)}&gt;${x.rolle?' · <small>'+esc(x.rolle)+'</small>':''}</span></label>`).join('')}</div>
    <details><summary>Text ansehen / ändern</summary><div class="f"><input data-b value="${esc(d.betreff||'')}"></div><textarea data-t rows="8">${esc(d.text||'')}</textarea></details>
    <div class="loc" style="gap:8px;margin-top:8px"><button class="btn red" data-x>Verwerfen</button><span style="flex:1"></span><button class="btn y" data-s>Senden</button></div>`}</div>`}).join('');
@@ -1073,7 +1085,7 @@ async function openDue(){
   const wire=()=>box.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>{S.dueMine=b.dataset.dm==='1';openDue()});
   if(!L.length&&all.length){box.innerHTML=tog+'<p class="hint">Dir sind keine offenen Mängel mit Frist zugeordnet. „Meine“ sind Mängel, bei denen du als zuständige Person eingetragen bist oder die du angelegt hast.</p>';wire();return}
   if(!L.length){box.innerHTML='<p class="hint">Keine offenen Mängel mit Frist. Fristen setzt du im Mangel unter „Frist zur Beseitigung“.</p>';return}
-  box.innerHTML=tog+`<div class="loc"><span class="hint" style="flex:1">${L.length} offene Mängel mit Frist${S.dueMine?' (meine)':' in allen Projekten'}</span><button class="btn y" id="duIcs">Alle → Kalender</button></div><p class="hint">Der Kalender-Export legt je Frist einen Termin mit Erinnerung am Vortag und am Fälligkeitstag (jeweils 8:00 Uhr) an. Erneut exportieren aktualisiert die Termine.</p>`+
+  box.innerHTML=tog+`<div class="loc"><span class="hint" style="flex:1">${L.length} offene Mängel mit Frist${S.dueMine?' (meine)':' in allen Projekten'}</span><button class="btn y" id="duIcs">Alle → Kalender</button></div><p class="hint">Der Kalender-Export legt je Frist einen Termin am Fälligkeitstag von 8:00 bis 8:30 Uhr an (als „frei“ eingetragen), mit Erinnerung am Vortag um 8:00 Uhr. Kalender wie Apple erinnern zusätzlich am Fälligkeitstag; Outlook übernimmt nur eine Erinnerung. Erneut exportieren aktualisiert die Termine.</p>`+
   dueGroups(L).filter(([,a])=>a.length).map(([h,a])=>`<div class="dg"><h3 class="${h==='Überfällig'?'late':''}">${h} (${a.length})</h3>${a.map(d=>`<button class="dr" data-pid="${esc(d.pid)}" data-id="${esc(d.id)}"><span><b>#${esc(d.nr)} ${esc(d.titel||'(ohne Bezeichnung)')}</b><small>${esc([d.pname,d.gewerk,d.firma].filter(Boolean).join(' · '))}</small></span><span class="${d.frist<today()?'late':''}">${esc(fmtD(d.frist))}</span></button>`).join('')}</div>`).join('');
   wire();$('#duIcs').onclick=()=>saveIcs(L,S.dueMine?'Meine-Fristen':'Fristen-alle-Projekte');
   box.querySelectorAll('.dr').forEach(b=>b.onclick=()=>{const {pid,id}=b.dataset;closeSheet();openProject(pid);S.tab='list';renderProject();let n=0;const tryOpen=()=>{const d=S.defects.find(x=>x.id===id);if(d)openDefect(id);else if(n++<20)setTimeout(tryOpen,150)};tryOpen()});
@@ -1083,13 +1095,13 @@ const icsFold=l=>{const o=[];while(l.length>60){o.push(l.slice(0,60));l=" "+l.sl
 async function saveIcs(L,name){
   if(!L.length){toast('Keine offenen Mängel mit Frist');return}
   const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
-  const nd=s=>{const [y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1,d+1)).replace(/-/g,'')};
-  const ev=L.map(d=>['BEGIN:VEVENT',`UID:${d.id}@bauabnahme`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${d.frist.replace(/-/g,'')}`,`DTEND;VALUE=DATE:${nd(d.frist)}`,
+  const TZ=['BEGIN:VTIMEZONE','TZID:Europe/Berlin','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:MESZ','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:MEZ','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE'];
+  const ev=L.map(d=>['BEGIN:VEVENT',`UID:${d.id}@bauabnahme`,`DTSTAMP:${stamp}`,`DTSTART;TZID=Europe/Berlin:${d.frist.replace(/-/g,'')}T080000`,`DTEND;TZID=Europe/Berlin:${d.frist.replace(/-/g,'')}T083000`,'TRANSP:TRANSPARENT','X-MICROSOFT-CDO-BUSYSTATUS:FREE',
     `SUMMARY:${icsEsc(`Frist #${d.nr} ${d.titel||'Mangel'}${d.firma?' – '+d.firma:''}`)}`,
     `DESCRIPTION:${icsEsc([d.pname&&('Projekt: '+d.pname),d.gewerk&&('Gewerk: '+d.gewerk),d.firma&&('Firma: '+d.firma),'Status: '+(STL[d.status]||d.status),d.beschreibung].filter(Boolean).join('\n'))}`,
-    'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc('Morgen fällig: #'+d.nr+' '+(d.titel||'Mangel'))}`,'TRIGGER:-PT16H','END:VALARM',
-    'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc('Heute fällig: #'+d.nr+' '+(d.titel||'Mangel'))}`,'TRIGGER:PT8H','END:VALARM','END:VEVENT']);
-  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Bauabnahme//DE','CALSCALE:GREGORIAN','METHOD:PUBLISH',...ev.flat(),'END:VCALENDAR'].map(icsFold).join('\r\n')+'\r\n';
+    'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc('Morgen fällig: #'+d.nr+' '+(d.titel||'Mangel'))}`,'TRIGGER:-P1D','END:VALARM',
+    'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc('Heute fällig: #'+d.nr+' '+(d.titel||'Mangel'))}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT']);
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Bauabnahme//DE','CALSCALE:GREGORIAN','METHOD:PUBLISH',...TZ,...ev.flat(),'END:VCALENDAR'].map(icsFold).join('\r\n')+'\r\n';
   const fname=name.replace(/[^\wäöüÄÖÜß .-]/g,'').trim().replace(/\s+/g,'-')+'.ics';
   if(!S.downloads){toast('Diese Ansicht kann keine Dateien speichern – bitte im Browser öffnen.',6000);return}
   try{const r=await S.downloads.save({filename:fname,data:new Blob([ics],{type:'text/calendar'})});if(r&&r.status==='saved')toast(`${L.length} Fristen exportiert – Datei öffnen, um sie in den Kalender zu übernehmen`,6000)}catch(e){if(e.code==='host_unavailable')toast('Datei konnte nicht gespeichert werden.',6000);else toast(errMsg(e))}

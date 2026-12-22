@@ -100,7 +100,8 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .pin.sel{outline:3px solid var(--y)}
 .s-offen{background:var(--s-offen)}.s-arbeit{background:var(--s-arbeit)}.s-erledigt{background:var(--s-erledigt)}.s-abgenommen{background:var(--s-abgenommen)}
 .hint{font-size:14px;color:var(--mut);margin:8px 2px}
-.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.fchips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}.fchips .chip{min-height:36px;padding:0 12px;font-size:14px}.fchips .chip.s-off{opacity:.55;text-decoration:line-through}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px}
 .filters input,.filters select,.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
 .rows{display:flex;flex-direction:column;gap:8px}
 .row{display:grid;grid-template-columns:56px 64px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:0;border-radius:8px;padding:12px;text-align:left;width:100%;box-shadow:var(--shadow)}
@@ -263,7 +264,7 @@ const ERG=[['erteilt','Abnahme erteilt'],['vorbehalt','Abnahme unter Vorbehalt d
 const JSPDF='lib/jspdf.umd.min.js';
 const PDFJS='lib/pdf.min.js';
 const PDFW='lib/pdf.worker.min.js';
-const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',st:'',gw:'',fi:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0,unt:[],prot:[],untReady:false,uf:'',stamm:[],colS:null};
+const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',late:false,gw:'',fi:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0,unt:[],prot:[],untReady:false,uf:'',stamm:[],colS:null};
 const ME=()=>window.__me||{role:'admin'};const ROLE=()=>ME().role||'';const isAdmin=()=>ROLE()==='admin';const isNU=()=>ROLE()==='nachunternehmer';
 const RL={admin:'Admin',mitarbeiter:'Mitarbeiter',nachunternehmer:'Nachunternehmer'};
 /* Projektrechte: projects = bearbeiten (bzw. Zugriff für Nachunternehmer), projects_ro = nur ansehen (Mitarbeiter) */
@@ -381,12 +382,12 @@ function projForm(p){
 
 /* ---------- project ---------- */
 function openProject(id){
-  closeSubs();S.pid=id;S.tab='plans';S.planId=null;S.zoom=1;S.placing=null;S.plans=[];S.defects=[];S.f={q:'',st:'',gw:'',fi:''};
+  closeSubs();S.pid=id;S.tab='plans';S.planId=null;S.zoom=1;S.placing=null;S.plans=[];S.defects=[];S.f={q:'',late:false,gw:'',fi:''};
   S.un.push(colPl().orderBy('created').onSnapshot(s=>{S.plans=s.docs.map(d=>({id:d.id,...d.data()}));if(S.tab==='plans')renderTab()},e=>toast('Pläne nicht ladbar ('+e.code+')')));
   S.unt=[];S.untReady=false;S.uf='';S.prot=[];
   if(!isNU())S.un.push(colPr().onSnapshot(s=>{S.prot=s.docs.map(d=>({id:d.id,...d.data()}));renderProtList()},e=>{}));
   S.un.push(colU().orderBy('nr').onSnapshot(s=>{S.unt=s.docs.map(d=>({id:d.id,...d.data()}));S.untReady=true;syncUCounts();if(S.tab==='unt')renderTab();else if(S.tab==='report')renderUntSum()},e=>{S.untReady=true;toast('Unterlagen nicht ladbar ('+e.code+')')}));
-  S.un.push(colD().orderBy('nr').onSnapshot(s=>{S.defects=s.docs.map(d=>({id:d.id,...d.data()}));refreshCounts();if(S.tab==='plans')renderPins();else if(S.tab==='list')renderRows();else if(S.tab==='report')renderSummary()},e=>toast('Mängel nicht ladbar ('+e.code+')')));
+  S.un.push(colD().orderBy('nr').onSnapshot(s=>{S.defects=s.docs.map(d=>({id:d.id,...d.data()}));refreshCounts();if(S.tab==='plans')renderPins();else if(S.tab==='list'){renderFchips();renderRows()}else if(S.tab==='report')renderSummary()},e=>toast('Mängel nicht ladbar ('+e.code+')')));
   renderProject();window.scrollTo(0,0);
 }
 function closeSubs(){S.un.forEach(u=>{try{u()}catch(e){}});S.un=[]}
@@ -535,21 +536,28 @@ function openDefect(id,init){
 }
 
 /* ---------- list ---------- */
-function filtered(){const f=S.f,q=f.q.toLowerCase();return S.defects.filter(d=>(!f.st||(f.st==='open'?(d.status==='offen'||d.status==='arbeit'):f.st==='late'?isLate(d):d.status===f.st))&&(!f.gw||d.gewerk===f.gw)&&(!f.fi||d.firma===f.fi)&&(!q||[d.titel,d.beschreibung,d.gewerk,d.firma,String(d.nr)].join(' ').toLowerCase().includes(q)))}
+/* Status ein-/ausblenden (Mehrfachauswahl), bleibt im Browser gespeichert */
+const stHidden=()=>{if(!S.stHide){try{S.stHide=new Set(JSON.parse(localStorage.getItem('ba_stHide')||'[]'))}catch(e){S.stHide=new Set()}}return S.stHide};
+const stHideSave=()=>{try{localStorage.setItem('ba_stHide',JSON.stringify([...stHidden()]))}catch(e){}};
+function filtered(){const f=S.f,q=f.q.toLowerCase(),H=stHidden();return S.defects.filter(d=>!H.has(d.status||'offen')&&(!f.late||isLate(d))&&(!f.gw||d.gewerk===f.gw)&&(!f.fi||d.firma===f.fi)&&(!q||[d.titel,d.beschreibung,d.gewerk,d.firma,String(d.nr)].join(' ').toLowerCase().includes(q)))}
 function renderList(tb){
   const gws=[...new Set(S.defects.map(d=>d.gewerk).filter(Boolean))].sort(),fis=[...new Set(S.defects.map(d=>d.firma).filter(Boolean))].sort();
   tb.innerHTML=`<div class="filters"><input class="q" id="fq" type="search" placeholder="Suchen: Nr., Text, Firma …" value="${esc(S.f.q)}" aria-label="Suchen">
-  <select id="fst" aria-label="Status"><option value="">Alle Status</option><option value="open">Offen + in Bearb.</option><option value="late">Überfällig</option>${ST.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
   <select id="fgw" aria-label="Gewerk"><option value="">Alle Gewerke</option>${gws.map(g=>`<option>${esc(g)}</option>`).join('')}</select>
   <select id="ffi" aria-label="Firma"><option value="">Alle Firmen</option>${fis.map(g=>`<option>${esc(g)}</option>`).join('')}</select></div>
+  <div class="fchips" id="fch" role="group" aria-label="Status ein- oder ausblenden"></div>
   <div class="ptools"><span class="hint" id="lc"></span><span class="sp"></span><button class="btn" id="icsP">Fristen → Kalender</button><button class="btn" id="noPlan">+ Mangel ohne Plan</button></div><div class="rows" id="rows"></div>`;
-  $('#fst').value=S.f.st;$('#fgw').value=S.f.gw;$('#ffi').value=S.f.fi;
+  $('#fgw').value=S.f.gw;renderFchips();$('#ffi').value=S.f.fi;
   $('#fq').oninput=e=>{S.f.q=e.target.value;renderRows()};
-  [['fst','st'],['fgw','gw'],['ffi','fi']].forEach(([i,k])=>$('#'+i).onchange=e=>{S.f[k]=e.target.value;renderRows()});
+  [['fgw','gw'],['ffi','fi']].forEach(([i,k])=>$('#'+i).onchange=e=>{S.f[k]=e.target.value;renderRows()});
   if(isNU())$('#noPlan').remove();else $('#noPlan').onclick=()=>newDefect({});
   $('#icsP').onclick=()=>{const p=proj();saveIcs(S.defects.filter(isDue).map(d=>({...d,pname:pTitle(p)})),'Fristen-'+pTitle(p))};
   renderRows();
 }
+function renderFchips(){const el=$('#fch');if(!el)return;const H=stHidden(),c=counts(S.defects);
+  el.innerHTML=ST.map(([k,l])=>`<button class="chip ${H.has(k)?'s-off':'on'}" data-fs="${k}" aria-pressed="${!H.has(k)}">${l} ${c[k]||0}</button>`).join('')+`<button class="chip ${S.f.late?'on':''}" data-fl aria-pressed="${!!S.f.late}">Nur überfällige${c.late?' '+c.late:''}</button>`;
+  el.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{const k=b.dataset.fs;H.has(k)?H.delete(k):H.add(k);stHideSave();renderFchips();renderRows()});
+  el.querySelector('[data-fl]').onclick=()=>{S.f.late=!S.f.late;renderFchips();renderRows()}}
 function renderRows(){const box=$('#rows');if(!box)return;const L=filtered();$('#lc').textContent=`${L.length} von ${S.defects.length} Einträgen`;
   if(!S.defects.length){box.innerHTML='<div class="empty"><h2>Noch keine Mängel</h2><p>Setze Mängel im Reiter „Pläne“ direkt auf den Grundriss oder lege sie hier ohne Plan an.</p></div>';return}
   box.innerHTML=L.map(d=>{const pl=S.plans.find(p=>p.id===d.planId);return `<button class="row" data-d="${esc(d.id)}"><span class="nr">${esc(d.nr)}</span>${d.photos&&d.photos[0]?`<img class="th" src="${esc(blobUrl(d.photos[0]))}" alt="" loading="lazy">`:'<span class="th none">kein Foto</span>'}<span><h4>${esc(d.titel||'(ohne Bezeichnung)')}</h4><div class="m">${esc([d.gewerk,d.firma,pl&&pl.name].filter(Boolean).join(' · ')||d.typ)}${d.frist?` · <span class="${isLate(d)?'late':''}">Frist ${esc(fmtD(d.frist))}</span>`:''}${d.rueckmeldung?' · 💬 Rückmeldung':''}</div></span><span class="tag s-${esc(d.status)}">${esc(STL[d.status]||d.status)}</span></button>`}).join('')||'<p class="hint">Keine Treffer für diesen Filter.</p>';

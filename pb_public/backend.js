@@ -51,9 +51,10 @@ const css=`#login{position:fixed;inset:0;z-index:100;background:#F5F7F9;border-t
 #login button{min-height:48px;border:0;border-radius:999px;background:#0066B3;color:#fff;font-weight:600;font-size:17px}
 #login button:hover{background:#004F8C}
 #login .err{color:#c62828;font-weight:600;min-height:1em}
-#login .hw{justify-self:start;padding:5px 12px 4px;border-radius:6px;background:#FFE8D6;color:#8A3A00;font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase}`;
+#login .hw{justify-self:start;padding:5px 12px 4px;border-radius:6px;background:#FFE8D6;color:#8A3A00;font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+#login .hw.echt{background:#D9F2E3;color:#0F5C36}`;
 function showLogin(msg){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
-  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><img class="lg" src="logo-vbmh.png" alt="Volksbank Mittelhessen"><h1>VBMH-Bauabnahme</h1>${window.BA_HINWEIS?`<span class="hw">${String(window.BA_HINWEIS).replace(/[<>&]/g,'')}</span>`:''}<p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;
+  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><img class="lg" src="logo-vbmh.png" alt="Volksbank Mittelhessen"><h1>VBMH-Bauabnahme</h1>${window.BA_HINWEIS?`<span class="hw${window.BA_ECHT?' echt':''}">${String(window.BA_HINWEIS).replace(/[<>&]/g,'')}</span>`:''}<p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;
   document.body.appendChild(d);if(msg)d.querySelector('#lgX').textContent=msg;
   d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=d.querySelector('button');b.disabled=true;d.querySelector('#lgX').textContent='';
     try{await pb.collection('users').authWithPassword(d.querySelector('#lgE').value.trim(),d.querySelector('#lgP').value);d.remove();ready()}

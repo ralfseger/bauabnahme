@@ -106,6 +106,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}.fchips .chip{min-height:36px;padding:0 12px;font-size:14px}.fchips .chip.s-off{opacity:.55;text-decoration:line-through}
 .avph{display:inline-flex;width:56px;height:56px;border-radius:50%;background:var(--line);align-items:center;justify-content:center;color:var(--muted,#888)}
 .ot{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}.ot th{font-weight:600;text-align:right;padding:6px;border-bottom:2px solid var(--line);vertical-align:bottom}.ot th:first-child,.ot td:first-child{text-align:left}.ot td{text-align:right;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.ot tr.grp td{background:var(--line);font-weight:700;text-align:left;padding:4px 6px}.ot tr.sub td{font-style:italic;color:var(--muted,#666)}.og{margin:14px 0 2px;padding:4px 8px;background:var(--line);border-radius:6px}.kpis{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.kpis>div{flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.kpis small{display:block;color:var(--muted,#666)}.kpis b{font-size:18px}
+label.btn,a.btn{display:inline-flex;align-items:center;justify-self:start;text-decoration:none}
 .ot tr.sum td{font-weight:700;border-top:2px solid var(--line)}.ot td.warn{color:#c62828;font-weight:600}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px}
 .filters input,.filters select,.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
@@ -200,7 +201,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .ur.ne h4{color:var(--mut);text-decoration:line-through}
 .sw{display:inline-block;font-size:11px;font-weight:700;color:#8A3A00;background:#FFE8D6;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .fl{display:grid;gap:6px}
-@media(max-width:600px){.ur{grid-template-columns:30px minmax(0,1fr)}.ur .tag{grid-column:2;justify-self:start}.ur .nr{font-size:18px}.tabs button{font-size:14px;padding:0 4px}}
+@media(max-width:600px){.ur{grid-template-columns:30px minmax(0,1fr)}.ur .tag{grid-column:2;justify-self:start}.ur .nr{font-size:18px}.tabs button{font-size:14px;padding:0 4px;flex:1 1 auto}}
 @media(max-width:600px){.filters{grid-template-columns:1fr 1fr}.filters .q{grid-column:1/-1}.two,.sig{grid-template-columns:1fr}.row{grid-template-columns:40px 56px minmax(0,1fr);}.row .tag{grid-column:3;justify-self:start}.row .th{width:56px}.top b{font-size:18px}.stat b{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -399,7 +400,7 @@ function projForm(p){
   $('#pfOk').onclick=async()=>{const v={name:$('#pf1').value.trim(),adresse:$('#pf2').value.trim(),ag:selVal('pf3'),an:vg==='gu'?selVal('pf4'):'',bl:selVal('pf5'),nr:$('#pf6').value.trim(),vergabe:vg,firmen:vg==='einzel'?[...fsel]:[]};if(!v.adresse&&!v.name){toast('Bitte mindestens die Adresse eingeben');return}
     $('#pfOk').disabled=true;try{if(n){const ref=S.colP.doc();await ref.set({...v,created:Date.now(),counts:{total:0},abn:{art:ART[0],datum:today()}});closeSheet();openProject(ref.id)}else{await pRef().update(v);closeSheet()}}catch(e){toast(errMsg(e));$('#pfOk').disabled=false}};
   if(!n)$('#pfDel').onclick=async()=>{if(!await ask(`Projekt „${p.adresse||p.name}“ mit allen Plänen, Mängeln, Fotos und Unterlagen endgültig löschen?`,'Löschen',true))return;
-    try{for(const d of S.defects){(d.photos||[]).forEach(dropAsset);await colD().doc(d.id).delete()}for(const pl of S.plans){dropAsset(pl.assetId);await colPl().doc(pl.id).delete()}for(const u of S.unt){(u.dateien||[]).forEach(f=>dropAsset(f.id));await colU().doc(u.id).delete()}const ab=p.abn||{};dropAsset(ab.sigAG);dropAsset(ab.sigAN);await pRef().delete();closeSheet();closeProject();toast('Projekt gelöscht')}catch(e){toast(errMsg(e))}};
+    try{for(const d of S.defects){(d.photos||[]).forEach(dropAsset);await colD().doc(d.id).delete()}for(const pl of S.plans){dropAsset(pl.assetId);await colPl().doc(pl.id).delete()}for(const u of S.unt){(u.dateien||[]).forEach(f=>dropAsset(f.id));await colU().doc(u.id).delete()}const ob=p.objekt||{};dropAsset((ob.expose||{}).datei);((ob.verkauf||{}).dateien||[]).forEach(f=>dropAsset(f.id));const ab=p.abn||{};dropAsset(ab.sigAG);dropAsset(ab.sigAN);await pRef().delete();closeSheet();closeProject();toast('Projekt gelöscht')}catch(e){toast(errMsg(e))}};
 }
 
 /* ---------- project ---------- */
@@ -444,7 +445,7 @@ const eur=n=>n==null||n===''||isNaN(Number(n))?'–':Number(n).toLocaleString('d
 const eur2=n=>n==null||n===''||isNaN(Number(n))?'–':Number(n).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const pNum=s=>{s=String(s??'').trim().replace(/\s|€|%|m²/g,'');if(s==='')return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const v=Number(s);return isNaN(v)?NaN:v};
 const fNum=v=>v==null||v===''?'':String(v).replace('.',',');
-const objOf=()=>{const o=proj().objekt||{};return {...o,raeume:o.raeume||[],plan:o.plan||{},notiz:o.notiz||'',expose:o.expose||{},miete:o.miete||{},mieteExtra:o.mieteExtra||[],werte:o.werte||{}}};
+const objOf=()=>{const o=proj().objekt||{};return {...o,raeume:o.raeume||[],plan:o.plan||{},notiz:o.notiz||'',expose:o.expose||{},verkauf:{...(o.verkauf||{}),dateien:(o.verkauf||{}).dateien||[],preise:(o.verkauf||{}).preise||{},makler:(o.verkauf||{}).makler||{}},miete:o.miete||{},mieteExtra:o.mieteExtra||[],werte:o.werte||{}}};
 const oWF=r=>r.a==='Abstellraum (Nutzfläche)'||r.a==='Allgemeinfläche'?0:(Number(r.f)||0)*(r.k==null?oFak(r.a):Number(r.k));
 const oNF=r=>r.a==='Abstellraum (Nutzfläche)'||r.a==='Allgemeinfläche'?(Number(r.f)||0):0;
 /* Geschosse von unten nach oben */
@@ -456,11 +457,11 @@ let objChain=Promise.resolve();
 /* ganzes objekt ersetzen (gelöschte Einträge bleiben gelöscht) */
 function objPut(o){const p=proj();p.objekt=o;const pid=S.pid,pb=window.__pb;objChain=objChain.then(async()=>{const r=await pb.collection('docs').getOne(pid);await pb.collection('docs').update(pid,{data:{...(r.data||{}),objekt:o}})}).catch(e=>toast(errMsg(e)));return objChain}
 function objSave(o){objPut(o);renderTab();return objChain}
-const OTABS=[['flaeche','Flächenaufmaß'],['expose','Exposé'],['miete','Vermietung'],['werte','Werte']];
+const OTABS=[['flaeche','Flächenaufmaß'],['gutachten','Wertgutachten'],['expose','Exposé'],['miete','Vermietung'],['werte','Werte']];
 function renderObj(tb){tb=tb||$('#tb');if(!tb)return;S.objTab=S.objTab||'flaeche';
-  tb.innerHTML=`<div class="chips" role="tablist" style="margin-bottom:10px">${OTABS.map(([k,l])=>`<button class="chip ${S.objTab===k?'on':''}" data-ot="${k}">${l}</button>`).join('')}</div><div id="oB"></div>`;
+  tb.innerHTML=`<div class="chips" role="tablist" style="margin-bottom:10px;flex-wrap:wrap">${OTABS.map(([k,l])=>`<button class="chip ${S.objTab===k?'on':''}" data-ot="${k}">${l}</button>`).join('')}</div><div id="oB"></div>`;
   tb.querySelectorAll('[data-ot]').forEach(b=>b.onclick=()=>{S.objTab=b.dataset.ot;renderObj()});
-  const box=$('#oB');({flaeche:objFlaeche,expose:objExpose,miete:objMiete,werte:objWerte})[S.objTab](box,objOf(),roGuardQuiet())}
+  const box=$('#oB');({flaeche:objFlaeche,gutachten:objGutachten,expose:objExpose,miete:objMiete,werte:objWerte})[S.objTab](box,objOf(),roGuardQuiet())}
 /* ---- Flächenaufmaß ---- */
 function objFlaeche(box,o,ro){const U=oUnits(o);
   const allg=o.raeume.filter(r=>r.a==='Allgemeinfläche');const sA=allg.reduce((a,r)=>a+(Number(r.f)||0),0);
@@ -514,34 +515,86 @@ function objCsv(o){const q=x=>`"${String(x??'').replace(/"/g,'""')}"`,n=x=>x==nu
   S.downloads.save({filename:fnSafe('Flaechenaufmass '+pTitle(proj()))+'.csv',data:new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'})})}
 /* ---- gemeinsames Formularfeld ---- */
 const oFld=(id,label,val,ro,o={})=>`<div class="f"><label for="${id}">${label}</label><input id="${id}" ${o.type?`type="${o.type}"`:''} ${o.dec?'inputmode="decimal"':''} value="${esc(val??'')}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${ro?'disabled':''}></div>`;
-/* ---- Exposé ---- */
-function objExpose(box,o,ro){const x=o.expose,U=oUnits(o);const wfA=U.reduce((a,u)=>a+u.wf+u.bt,0),nfA=U.reduce((a,u)=>a+u.nf,0);
+/* ---- Wertgutachten (Daten liegen weiter unter objekt.expose, früherer Name des Reiters) ---- */
+function objGutachten(box,o,ro){const x=o.expose,U=oUnits(o);const wfA=U.reduce((a,u)=>a+u.wf+u.bt,0),nfA=U.reduce((a,u)=>a+u.nf,0);
   const wf=x.wf!=null?x.wf:(wfA||null),miete=x.miete!=null?x.miete:(objSollJahr(o)||null);
   const ppm=x.preis&&wf?x.preis/wf:null,fak=x.preis&&miete?x.preis/miete:null,ren=x.preis&&miete?miete/x.preis*100:null;
-  box.innerHTML=`<div class="box"><h3>Kennzahlen aus dem Exposé</h3>
-   <div class="two">${oFld('exD','Wertstellung / Stand des Exposés',x.datum,ro,{type:'date'})}${oFld('exP','Kaufpreis / Angebotspreis (€)',fNum(x.preis),ro,{dec:1})}</div>
+  box.innerHTML=`<div class="box"><h3>Kennzahlen aus dem Wertgutachten</h3>
+   <div class="two">${oFld('exD','Wertermittlungsstichtag',x.datum,ro,{type:'date'})}${oFld('exP','Verkehrswert / Marktwert (€)',fNum(x.preis),ro,{dec:1})}</div>
    <div class="two">${oFld('exW','Wohnfläche (m²)',fNum(x.wf),ro,{dec:1,ph:wfA?m2(wfA)+' aus Flächenaufmaß':''})}${oFld('exN','Nutzfläche (m²)',fNum(x.nf),ro,{dec:1,ph:nfA?m2(nfA)+' aus Flächenaufmaß':''})}</div>
    <div class="two">${oFld('exG','Grundstücksfläche (m²)',fNum(x.grund),ro,{dec:1})}${oFld('exB','Baujahr / Fertigstellung',x.baujahr,ro)}</div>
    <div class="two">${oFld('exE','Wohneinheiten',fNum(x.einheiten),ro,{dec:1,ph:U.length?String(U.length):''})}${oFld('exS','Stellplätze',fNum(x.stellpl),ro,{dec:1})}</div>
    <div class="two">${oFld('exM','Jahresnettokaltmiete Soll (€)',fNum(x.miete),ro,{dec:1,ph:objSollJahr(o)?eur(objSollJahr(o))+' aus Vermietung':''})}${oFld('exK','Energieeffizienz / Energiebedarf',x.energie,ro,{ph:'z. B. A+, 25 kWh/(m²·a)'})}</div>
-   <div class="kpis"><div><small>Preis je m² Wohnfläche</small><b>${ppm?eur2(ppm):'–'}</b></div><div><small>Kaufpreisfaktor</small><b>${fak?fak.toLocaleString('de-DE',{maximumFractionDigits:1})+'-fach':'–'}</b></div><div><small>Bruttorendite</small><b>${ren?ren.toLocaleString('de-DE',{maximumFractionDigits:2})+' %':'–'}</b></div></div>
+   <div class="kpis"><div><small>Verkehrswert je m² Wohnfläche</small><b>${ppm?eur2(ppm):'–'}</b></div><div><small>Faktor (Wert / Jahresmiete)</small><b>${fak?fak.toLocaleString('de-DE',{maximumFractionDigits:1})+'-fach':'–'}</b></div><div><small>Bruttorendite</small><b>${ren?ren.toLocaleString('de-DE',{maximumFractionDigits:2})+' %':'–'}</b></div></div>
    <p class="hint" style="margin:6px 2px 0">Leere Felder Wohnfläche, Einheiten und Miete rechnen mit den Werten aus Flächenaufmaß und Vermietung.</p></div>
    <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Weitere Kennzahlen</h3>${ro?'':'<button class="btn" id="exKA">+ Kennzahl</button>'}</div>
-   ${(x.kz||[]).map((k,i)=>`<div class="two" style="align-items:end"><div class="f"><input data-kl="${i}" value="${esc(k.l||'')}" placeholder="Bezeichnung" ${ro?'disabled':''}></div><div class="f" style="display:flex;gap:6px"><input data-kv="${i}" value="${esc(k.v||'')}" placeholder="Wert" ${ro?'disabled':''} style="flex:1">${ro?'':`<button class="btn" data-kx="${i}" aria-label="Kennzahl löschen">✕</button>`}</div></div>`).join('')||'<p class="hint">z. B. Lage, Heizungsart, Ausstattung, Vermarktungsstand.</p>'}</div>
-   <div class="box"><h3>Exposé-Datei</h3>${x.datei?`<div class="loc"><button class="btn" id="exOpen">📄 ${esc(x.dateiName||'Exposé')}</button>${ro?'':'<button class="btn" id="exDel">Entfernen</button>'}</div>`:'<p class="hint">Noch keine Datei hinterlegt.</p>'}${ro?'':`<label class="btn" style="cursor:pointer;margin-top:8px">${x.datei?'Andere Datei':'Datei hochladen'}<input type="file" id="exF" accept="application/pdf,image/*" hidden></label>`}</div>`;
+   ${(x.kz||[]).map((k,i)=>`<div class="two" style="align-items:end"><div class="f"><input data-kl="${i}" value="${esc(k.l||'')}" placeholder="Bezeichnung" ${ro?'disabled':''}></div><div class="f" style="display:flex;gap:6px"><input data-kv="${i}" value="${esc(k.v||'')}" placeholder="Wert" ${ro?'disabled':''} style="flex:1">${ro?'':`<button class="btn" data-kx="${i}" aria-label="Kennzahl löschen">✕</button>`}</div></div>`).join('')||'<p class="hint">z. B. Gutachter, Bodenwert, Ertragswert, Restnutzungsdauer.</p>'}</div>
+   <div class="box"><h3>Wertgutachten-Datei</h3>${x.datei?`<div class="loc"><button class="btn" id="exOpen">📄 ${esc(x.dateiName||'Wertgutachten')}</button>${ro?'':'<button class="btn" id="exDel">Entfernen</button>'}</div>`:'<p class="hint">Noch keine Datei hinterlegt.</p>'}${ro?'':`<label class="btn" style="cursor:pointer;margin-top:8px">${x.datei?'Andere Datei':'Datei hochladen'}<input type="file" id="exF" accept="application/pdf,image/*" hidden></label>`}</div>`;
   if($('#exOpen'))$('#exOpen').onclick=()=>window.open(blobUrl(x.datei),'_blank');
   if(ro)return;
   const set=(k,v)=>{const n=objOf();n.expose={...n.expose,[k]:v};objPut(n);return n};
-  [['exD','datum','t'],['exP','preis'],['exW','wf'],['exN','nf'],['exG','grund'],['exB','baujahr','t'],['exE','einheiten'],['exS','stellpl'],['exM','miete'],['exK','energie','t']].forEach(([id,k,t])=>{$('#'+id).onchange=e=>{let v=e.target.value.trim();if(!t){v=pNum(v);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}}else if(v==='')v=null;set(k,v);objExpose(box,objOf(),ro)}});
+  [['exD','datum','t'],['exP','preis'],['exW','wf'],['exN','nf'],['exG','grund'],['exB','baujahr','t'],['exE','einheiten'],['exS','stellpl'],['exM','miete'],['exK','energie','t']].forEach(([id,k,t])=>{$('#'+id).onchange=e=>{let v=e.target.value.trim();if(!t){v=pNum(v);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}}else if(v==='')v=null;set(k,v);objGutachten(box,objOf(),ro)}});
   box.querySelectorAll('[data-kl],[data-kv]').forEach(inp=>inp.onchange=()=>{const n=objOf(),kz=[...(n.expose.kz||[])];const i=Number(inp.dataset.kl??inp.dataset.kv);kz[i]={...kz[i],[inp.dataset.kl!=null?'l':'v']:inp.value.trim()};set('kz',kz)});
-  box.querySelectorAll('[data-kx]').forEach(b=>b.onclick=()=>{const n=objOf(),kz=[...(n.expose.kz||[])];kz.splice(Number(b.dataset.kx),1);set('kz',kz);objExpose(box,objOf(),ro)});
-  $('#exKA').onclick=()=>{const n=objOf();set('kz',[...(n.expose.kz||[]),{l:'',v:''}]);objExpose(box,objOf(),ro)};
-  if($('#exDel'))$('#exDel').onclick=async()=>{if(!await ask('Exposé-Datei entfernen?','Entfernen',true))return;const old=x.datei;const n=objOf();n.expose={...n.expose,datei:null,dateiName:null};await objPut(n);dropAsset(old);objExpose(box,objOf(),ro)};
-  $('#exF').onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('Datei wird hochgeladen …',20000);try{const old=x.datei;const id=await upload(f);const n=objOf();n.expose={...n.expose,datei:id,dateiName:f.name};await objPut(n);dropAsset(old);toast('Exposé gespeichert');objExpose(box,objOf(),ro)}catch(err){toast(errMsg(err))}}}
+  box.querySelectorAll('[data-kx]').forEach(b=>b.onclick=()=>{const n=objOf(),kz=[...(n.expose.kz||[])];kz.splice(Number(b.dataset.kx),1);set('kz',kz);objGutachten(box,objOf(),ro)});
+  $('#exKA').onclick=()=>{const n=objOf();set('kz',[...(n.expose.kz||[]),{l:'',v:''}]);objGutachten(box,objOf(),ro)};
+  if($('#exDel'))$('#exDel').onclick=async()=>{if(!await ask('Wertgutachten entfernen?','Entfernen',true))return;const old=x.datei;const n=objOf();n.expose={...n.expose,datei:null,dateiName:null};await objPut(n);dropAsset(old);objGutachten(box,objOf(),ro)};
+  $('#exF').onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('Datei wird hochgeladen …',20000);try{const old=x.datei;const id=await upload(f);const n=objOf();n.expose={...n.expose,datei:id,dateiName:f.name};await objPut(n);dropAsset(old);toast('Wertgutachten gespeichert');objGutachten(box,objOf(),ro)}catch(err){toast(errMsg(err))}}}
+/* ---- Exposé: Verkaufsunterlagen, Verkaufspreise, Makler ---- */
+const VST=[['frei','frei'],['reserviert','reserviert'],['verkauft','verkauft']];
+const vkSumme=o=>objMieteRows(o).reduce((a,r)=>a+(Number((o.verkauf.preise[r.e]||{}).preis)||0),0);
+function objExpose(box,o,ro){const x=o.verkauf,R=objMieteRows(o),mk=x.makler,sum=vkSumme(o);let sP=0,sWF=0;const nS={};
+  R.forEach(r=>{const p=x.preise[r.e]||{};if(p.preis&&r.wf){sP+=Number(p.preis);sWF+=r.wf}if(p.status)nS[p.status]=(nS[p.status]||0)+1});
+  const wfA=R.reduce((a,r)=>a+(r.wf||0),0),ges=x.gesamt!=null?x.gesamt:(sum||null);
+  const ppm=x.gesamt!=null?(wfA?x.gesamt/wfA:null):(sWF?sP/sWF:null);
+  const tel=String(mk.telefon||'').replace(/[^\d+]/g,'');
+  box.innerHTML=`<div class="box"><h3>Verkaufsexposés</h3>
+   ${x.dateien.map((f,i)=>`<div class="loc" style="margin-bottom:6px"><button class="btn" data-vo="${i}" style="overflow-wrap:anywhere;text-align:left">📄 ${esc(f.name||'Exposé')}</button><span class="hint" style="flex:1">${f.am?esc(new Date(f.am).toLocaleDateString('de-DE')):''}</span>${ro?'':`<button class="btn" data-vx="${i}" aria-label="${esc(f.name||'Exposé')} entfernen">✕</button>`}</div>`).join('')||'<p class="hint">Noch kein Exposé hinterlegt.</p>'}
+   ${ro?'':'<label class="btn" style="cursor:pointer;margin-top:8px">Exposé hochladen<input type="file" id="vkF" accept="application/pdf,image/*" multiple hidden></label>'}</div>
+   <div class="box"><h3>Verkaufspreis des Objekts</h3>
+   <div class="two">${oFld('vkG','Gesamtpreis (€)',fNum(x.gesamt),ro,{dec:1,ph:sum?eur(sum)+' aus Einzelpreisen':''})}${oFld('vkD','Preisstand',x.stand,ro,{type:'date'})}</div>
+   <div class="kpis"><div><small>Gesamtpreis</small><b>${eur(ges)}</b></div><div><small>Preis je m² Wohnfläche</small><b>${ppm?eur2(ppm):'–'}</b></div><div><small>Summe Einzelpreise</small><b>${sum?eur(sum):'–'}</b></div></div>
+   <p class="hint" style="margin:6px 2px 0">Bleibt der Gesamtpreis leer, gilt die Summe der Einzelpreise.</p></div>
+   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Verkaufspreise je Einheit</h3>${ro?'':'<button class="btn" id="vkA">+ Einheit</button>'}</div>
+   ${R.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Wohnfläche</th><th>Verkaufspreis</th><th>€/m²</th><th style="text-align:left">Status</th><th style="text-align:left">Notiz</th></tr></thead><tbody>
+   ${R.map(r=>{const p=x.preise[r.e]||{};return `<tr ${ro?'':`data-ve="${esc(r.e)}" style="cursor:pointer"`}><td><b>${esc(r.e)}</b>${r.g?`<br><small class="hint">${esc(r.g)}</small>`:''}</td><td>${r.wf?m2(r.wf):'–'}</td><td>${eur(p.preis)}</td><td>${p.preis&&r.wf?eur2(p.preis/r.wf):'–'}</td><td style="text-align:left">${esc((VST.find(s=>s[0]===p.status)||[])[1]||'')}</td><td style="text-align:left">${esc(p.notiz||'')}</td></tr>`}).join('')}
+   <tr class="sum"><td>Summe</td><td>${m2(wfA)}</td><td>${sum?eur(sum):'–'}</td><td>${sWF?eur2(sP/sWF):'–'}</td><td style="text-align:left" colspan="2">${VST.filter(s=>nS[s[0]]).map(s=>nS[s[0]]+' '+s[1]).join(' · ')}</td></tr></tbody></table></div>
+   ${ro?'':'<p class="hint" style="margin:6px 2px 0">Zeile antippen, um Preis und Status einzutragen. Einheiten kommen aus dem Flächenaufmaß; weitere (z. B. Stellplätze) über „+ Einheit“, sie erscheinen auch unter Vermietung.</p>'}`
+   :'<p class="hint">Noch keine Einheiten. Sie entstehen aus dem Flächenaufmaß; weitere über „+ Einheit“. Für ein Objekt ohne Einzelverkauf genügt der Gesamtpreis.</p>'}</div>
+   <div class="box"><h3>Zuständiger Makler</h3>
+   <div class="two">${oFld('vmN','Ansprechpartner',mk.name,ro)}${oFld('vmF','Firma',mk.firma,ro)}</div>
+   <div class="two">${oFld('vmT','Telefon',mk.telefon,ro,{type:'tel'})}${oFld('vmE','E-Mail',mk.email,ro,{type:'email'})}</div>
+   <div class="two">${oFld('vmP','Provision',mk.provision,ro,{ph:'z. B. 3,57 % inkl. MwSt.'})}${oFld('vmZ','Notiz',mk.notiz,ro,{ph:'z. B. Auftrag bis 30.06.'})}</div>
+   ${ro?'':`<datalist id="vmNl">${personen().map(p=>`<option value="${esc(p.name)}">${esc(p.firma||'')}</option>`).join('')}</datalist><datalist id="vmFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist>`}
+   ${tel||mk.email?`<div class="loc">${tel?`<a class="btn" href="tel:${esc(tel)}">Anrufen</a>`:''}${mk.email?`<a class="btn" href="mailto:${esc(encodeURIComponent(mk.email).replace(/%40/g,'@'))}">E-Mail schreiben</a>`:''}</div>`:''}
+   ${ro?'':'<p class="hint" style="margin:6px 2px 0">Personen aus den Stammdaten werden vorgeschlagen; leere Kontaktfelder füllen sich dann von selbst.</p>'}</div>`;
+  box.querySelectorAll('[data-vo]').forEach(b=>b.onclick=()=>window.open(blobUrl(x.dateien[Number(b.dataset.vo)].id),'_blank'));
+  if(ro)return;
+  const put=(ch,neu)=>{const n=objOf();n.verkauf={...n.verkauf,...ch(n.verkauf)};const pr=objPut(n);if(neu!==false)setTimeout(()=>{if(!box.isConnected||S.objTab!=='expose')return;const id=(document.activeElement||{}).id;objExpose(box,objOf(),ro);if(id&&box.querySelector('#'+id))$('#'+id).focus()},0);return pr};
+  $('#vmN').setAttribute('list','vmNl');$('#vmF').setAttribute('list','vmFl');
+  $('#vkG').onchange=e=>{const v=pNum(e.target.value);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}put(()=>({gesamt:v}))};
+  $('#vkD').onchange=e=>{const v=e.target.value||null;put(()=>({stand:v}))};
+  [['vmN','name'],['vmF','firma'],['vmT','telefon'],['vmE','email'],['vmP','provision'],['vmZ','notiz']].forEach(([id,k])=>{$('#'+id).onchange=e=>{const v=e.target.value.trim();
+    put(c=>{const m={...c.makler,[k]:v};if(k==='name'){const p=personen().find(y=>y.name===v);if(p)['firma','telefon','email'].forEach(q=>{if(!m[q]&&p[q])m[q]=p[q]})}return {makler:m}},['name','telefon','email'].includes(k))}});
+  $('#vkA').onclick=()=>objEinheitNeu();
+  box.querySelectorAll('[data-ve]').forEach(tr=>tr.onclick=()=>objVkPreis(tr.dataset.ve));
+  box.querySelectorAll('[data-vx]').forEach(b=>b.onclick=async()=>{const f=x.dateien[Number(b.dataset.vx)];if(!await ask(`Exposé „${f.name||'Datei'}“ entfernen?`,'Entfernen',true))return;await put(c=>({dateien:c.dateien.filter(y=>y.id!==f.id)}));dropAsset(f.id)});
+  $('#vkF').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;const pid=S.pid;toast('Datei wird hochgeladen …',20000);
+    try{const neu=[];for(const f of fs)neu.push({id:await upload(f),name:f.name,am:Date.now()});
+      if(S.pid!==pid){neu.forEach(f=>dropAsset(f.id));toast('Projekt wurde gewechselt – bitte erneut hochladen',5000);return}
+      await put(c=>({dateien:[...c.dateien,...neu]}));toast(neu.length===1?'Exposé gespeichert':neu.length+' Exposés gespeichert')}catch(err){toast(errMsg(err))}}}
+function objVkPreis(e){const p=objOf().verkauf.preise[e]||{};
+  const b=dlg(`<p><b>${esc(e)}</b></p>
+   <div class="two">${oFld('vpP','Verkaufspreis (€)',fNum(p.preis),false,{dec:1})}<div class="f"><label for="vpS">Status</label><select id="vpS"><option value="">–</option>${VST.map(([k,l])=>`<option value="${k}" ${p.status===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
+   ${oFld('vpN','Notiz',p.notiz,false,{ph:'z. B. inkl. Stellplatz'})}
+   <div class="acts"><button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Speichern</button></div>`);
+  b.onclick=ev=>{const x=ev.target.closest('[data-a]');if(!x)return;if(x.dataset.a==='0'){closeDlg();return}
+    const v=pNum($('#vpP').value);if(Number.isNaN(v)){toast('Preis bitte als Zahl, z. B. 349.000');return}
+    const n=objOf();n.verkauf={...n.verkauf,preise:{...n.verkauf.preise,[e]:{preis:v,status:$('#vpS').value,notiz:$('#vpN').value.trim()}}};closeDlg();objSave(n)}}
 /* ---- Vermietung ---- */
 const MST=[['vermietet','vermietet'],['leer','Leerstand'],['reserviert','reserviert'],['eigen','Eigennutzung']];
 const objMieteRows=o=>{const U=oUnits(o);return [...U.map(u=>({e:u.e,g:u.g,wf:u.wf+u.bt})),...o.mieteExtra.filter(e=>!U.some(u=>u.e===e)).map(e=>({e,g:'',wf:null,extra:true}))]};
 const objSollJahr=o=>objMieteRows(o).reduce((a,r)=>a+(Number((o.miete[r.e]||{}).kalt)||0),0)*12;
+async function objEinheitNeu(){const v=await askText('Name der Einheit (z. B. Stellplatz 1)','');if(!v||!v.trim())return;const n=objOf();if(objMieteRows(n).some(r=>r.e===v.trim())){toast('Diese Einheit gibt es schon');return}n.mieteExtra=[...n.mieteExtra,v.trim()];objSave(n)}
 function objMiete(box,o,ro){const R=objMieteRows(o);let sK=0,sN=0,sWF=0,nV=0,nL=0;
   R.forEach(r=>{const m=o.miete[r.e]||{};const k=Number(m.kalt)||0;sK+=k;sN+=Number(m.nk)||0;if(k&&r.wf)sWF+=r.wf;if(m.status==='vermietet')nV++;if(m.status==='leer')nL++});
   box.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Mieter und Sollmiete</h3>${ro?'':'<button class="btn" id="mAdd">+ Einheit</button>'}</div>
@@ -552,7 +605,7 @@ function objMiete(box,o,ro){const R=objMieteRows(o);let sK=0,sN=0,sWF=0,nV=0,nL=
    ${ro?'':'<p class="hint" style="margin:6px 2px 0">Zeile antippen, um Mieter und Sollmiete einzutragen. Einheiten kommen aus dem Flächenaufmaß; Stellplätze o. Ä. über „+ Einheit“.</p>'}`
    :'<p class="hint">Noch keine Einheiten. Sie entstehen aus dem Flächenaufmaß; weitere (z. B. Stellplätze) über „+ Einheit“.</p>'}</div>`;
   if(ro)return;
-  $('#mAdd').onclick=async()=>{const v=await askText('Name der Einheit (z. B. Stellplatz 1)','');if(!v||!v.trim())return;const n=objOf();if(objMieteRows(n).some(r=>r.e===v.trim())){toast('Diese Einheit gibt es schon');return}n.mieteExtra=[...n.mieteExtra,v.trim()];objSave(n)};
+  $('#mAdd').onclick=()=>objEinheitNeu();
   box.querySelectorAll('[data-me]').forEach(tr=>tr.onclick=()=>objMieter(tr.dataset.me))}
 function objMieter(e){const o=objOf(),m=o.miete[e]||{},extra=o.mieteExtra.includes(e)&&!oUnits(o).some(u=>u.e===e);
   const b=dlg(`<p><b>${esc(e)}</b></p>
@@ -561,7 +614,7 @@ function objMieter(e){const o=objOf(),m=o.miete[e]||{},extra=o.mieteExtra.includ
    <div class="two">${oFld('mmV','Nebenkostenvorauszahlung / Monat (€)',fNum(m.nk),false,{dec:1})}${oFld('mmO','Notiz',m.notiz,false)}</div>
    <div class="acts">${extra?'<button class="btn red" data-a="d">Einheit löschen</button>':''}<button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Speichern</button></div>`);
   b.onclick=async ev=>{const x=ev.target.closest('[data-a]');if(!x)return;if(x.dataset.a==='0'){closeDlg();return}const n=objOf();
-    if(x.dataset.a==='d'){closeDlg();if(!await ask(`Einheit „${e}“ löschen?`,'Löschen',true))return;n.mieteExtra=n.mieteExtra.filter(y=>y!==e);delete n.miete[e];objSave(n);return}
+    if(x.dataset.a==='d'){closeDlg();if(!await ask(`Einheit „${e}“ löschen?`,'Löschen',true))return;n.mieteExtra=n.mieteExtra.filter(y=>y!==e);delete n.miete[e];n.verkauf.preise={...n.verkauf.preise};delete n.verkauf.preise[e];objSave(n);return}
     const k=pNum($('#mmK').value),nk=pNum($('#mmV').value);if(Number.isNaN(k)||Number.isNaN(nk)){toast('Beträge bitte als Zahl, z. B. 850 oder 850,50');return}
     n.miete={...n.miete,[e]:{mieter:$('#mmN').value.trim(),status:$('#mmS').value,beginn:$('#mmB').value||null,kalt:k,nk,notiz:$('#mmO').value.trim()}};closeDlg();objSave(n)}}
 /* ---- Werte ---- */

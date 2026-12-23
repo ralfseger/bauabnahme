@@ -67,7 +67,13 @@ routerAdd("POST", "/api/ba/mail/{id}/send", (e) => {
   const app = st.meta.appURL && !/localhost|127\.0\.0\.1/.test(st.meta.appURL) ? st.meta.appURL.replace(/\/$/, "") : "https://" + e.request.host;
   const to = (d.an || []).filter((x) => x && x.email && x.aktiv !== false);
   if (!to.length) return e.json(400, { message: "Keine Empfänger ausgewählt." });
-  let text = String(d.text || "").split("{{LINK}}").join(app);
+  // Direktlink zum Mangel bzw. Protokoll (Fragment bleibt auch bei Weiterleitungen erhalten)
+  const pid = r.getString("project");
+  const deep = d.defectId ? app + "/#m=" + pid + "/" + d.defectId : d.protokollId ? app + "/#pr=" + pid + "/" + d.protokollId : "";
+  let text = String(d.text || "");
+  if (deep) text = text.split("Zur App: {{LINK}}").join((d.defectId ? "Direkt zum Mangel: " : "Direkt zum Protokoll: ") + deep);
+  text = text.split("{{LINK}}").join(deep || app);
+  if (deep && text.indexOf(deep) < 0) text += "\n\n" + (d.defectId ? "Direkt zum Mangel: " : "Direkt zum Protokoll: ") + deep;
   // PDF als Anhang (Datei aus dem Speicher); falls das nicht geht, Link anfügen
   let attKey = "", attName = String(d.anhangName || "Protokoll.pdf").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue").replace(/ß/g, "ss").replace(/[^A-Za-z0-9._-]+/g, "_");
   if (d.anhang) {

@@ -394,6 +394,16 @@ function projForm(p){
 }
 
 /* ---------- project ---------- */
+/* Direktlink aus Mails: #m=<Projekt>/<Mangel> oder #pr=<Projekt>/<Protokoll> */
+async function deepLink(){const m=(location.hash||'').match(/^#(m|pr)=([\w]+)\/([\w]+)/);if(!m)return;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  const [,art,pid,id]=m;if(!S.projects.some(p=>p.id===pid)){toast('Projekt nicht gefunden oder keine Berechtigung',5000);return}
+  if(S.pid!==pid)openProject(pid);
+  const wait=async f=>{for(let i=0;i<60;i++){if(f())return true;await new Promise(r=>setTimeout(r,250))}return false};
+  if(art==='m'){if(!await wait(()=>S.defects.some(d=>d.id===id))){toast('Mangel nicht gefunden oder keine Berechtigung',5000);return}
+    S.tab='list';renderProject();openDefect(id)}
+  else{if(!await wait(()=>S.prot.some(x=>x.id===id))){S.tab='report';renderProject();return}S.tab='report';renderProject();if(!isNU())openProt(id)}}
+window.addEventListener('hashchange',()=>{if(S.loaded)deepLink()});
 function openProject(id){
   closeSubs();S.pid=id;S.tab='plans';S.planId=null;S.zoom=1;S.placing=null;S.plans=[];S.defects=[];S.f={q:'',late:false,gw:'',fi:''};
   S.un.push(colPl().orderBy('created').onSnapshot(s=>{S.plans=s.docs.map(d=>({id:d.id,...d.data()}));if(S.tab==='plans')renderTab()},e=>toast('Pläne nicht ladbar ('+e.code+')')));
@@ -1327,6 +1337,7 @@ async function importAll(file){
   S.colS=db.doc('data/users/'+uid+'/app').collection('stammdaten');
   if(!isNU())S.colS.orderBy('created').onSnapshot(s=>{S.stamm=s.docs.map(d=>({id:d.id,...d.data()}));renderStamm()},()=>{});
   S.colP.onSnapshot(s=>{S.projects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));if(!s.metadata.fromCache||s.size){clearTimeout(lt)}const first=!S.loaded;S.loaded=true;
+    if(first)setTimeout(deepLink,0);
     if(S.pid){const p=proj();if(!p){closeProject();return}const busy=app.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(!$('#tb')||(!busy&&S.tab==='report')){renderProject()}else{setHeader(pTitle(p),[pSub(p),p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');if($('#editProj'))$('#editProj').onclick=()=>projForm(proj())}}else render();
   },e=>{clearTimeout(lt);app.innerHTML='<div class="note">Projekte konnten nicht geladen werden ('+esc(e.code)+').</div>'});
 })();

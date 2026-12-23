@@ -104,6 +104,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 #lo .av{width:30px;height:30px;margin:0}
 .selbtn{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px;text-align:left;color:inherit}
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}.fchips .chip{min-height:36px;padding:0 12px;font-size:14px}.fchips .chip.s-off{opacity:.55;text-decoration:line-through}
+.avph{display:inline-flex;width:56px;height:56px;border-radius:50%;background:var(--line);align-items:center;justify-content:center;color:var(--muted,#888)}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px}
 .filters input,.filters select,.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
 .rows{display:flex;flex-direction:column;gap:8px}
@@ -329,6 +330,9 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&S.sheetClose)
 const imgCache={};
 function getImg(id){if(!imgCache[id])imgCache[id]=fetch(blobUrl(id)).then(r=>{if(!r.ok)throw new Error('Bild fehlt');return r.blob()}).then(b=>createImageBitmap(b)).catch(e=>{delete imgCache[id];throw e});return imgCache[id]}
 const toBlob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
+/* Avatar: quadratisch mittig zuschneiden, 400 px JPEG */
+async function avSquare(file){const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const z=Math.min(bmp.width,bmp.height),n=Math.min(400,z);
+  const c=document.createElement('canvas');c.width=c.height=n;c.getContext('2d').drawImage(bmp,(bmp.width-z)/2,(bmp.height-z)/2,z,z,0,0,n,n);return await toBlob(c,'image/jpeg',.85)}
 async function fileToBitmap(f){try{return await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){const u=URL.createObjectURL(f);const i=new Image();i.src=u;await i.decode();URL.revokeObjectURL(u);return i}}
 async function downscale(src,max,q=.82){const w0=src.width,h0=src.height,sc=Math.min(1,max/Math.max(w0,h0));const c=document.createElement('canvas');c.width=Math.round(w0*sc);c.height=Math.round(h0*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return {blob:await toBlob(c,'image/jpeg',q),w:c.width,h:c.height,canvas:c}}
 async function upload(blob){if(!S.assets)throw new Error('Upload in dieser Ansicht nicht verfügbar');const r=await S.assets.upload(blob);return r.id}
@@ -1168,6 +1172,9 @@ async function userForm(u){
   const sel=new Set((u.projects||'').split(/[\s,]+/).filter(Boolean));const all=u.projects==='*';const self=u.id&&u.id===ME().id;
   openSheet(`<div class="sh"><h2>${n?'Neuer Nutzer':'Nutzer bearbeiten'}</h2><button class="btn" id="ufX">Zurück</button></div><div class="sb">
   <div class="two"><div class="f"><label for="uN">Name</label><input id="uN" value="${esc(u.name)}" placeholder="z. B. Müller – Malerbetrieb"></div><div class="f"><label for="uE">E-Mail *</label><input id="uE" type="email" value="${esc(u.email)}" autocomplete="off"></div></div>
+  <div class="f"><label>Bild (Avatar)</label><div class="loc" style="gap:12px"><span id="uAvP">${u.avatar?`<img class="av" src="${esc(avUrl(u))}" alt="" style="width:56px;height:56px;margin:0">`:'<span class="avph">–</span>'}</span>
+   <label class="btn" style="cursor:pointer">Bild wählen<input type="file" id="uAvF" accept="image/*" hidden></label><button type="button" class="btn" id="uAvX" ${u.avatar?'':'hidden'}>Entfernen</button></div>
+   <p class="hint" style="margin:4px 2px 0">Wird quadratisch zugeschnitten und verkleinert. Erscheint in der Kopfzeile, in der Nutzerliste und bei „Angelegt von“.</p></div>
   <div class="f"><label for="uR">Rolle</label><select id="uR" ${self?'disabled':''}>${Object.entries(RL).map(([k,l])=>`<option value="${k}" ${u.role===k?'selected':''}>${l}</option>`).join('')}</select></div>
   <div class="f"><label for="uFk">Funktion *</label><select id="uFk"></select><p class="hint" id="uFkH" style="margin:4px 2px 0"></p></div>
   <div class="f" id="uFw"><label for="uF">Firma – der Nachunternehmer sieht Mängel, Unterlagen und Protokolle dieser Firma sowie Mängel, bei denen er zuständige Person ist</label>${firmen().length?selHtml('uF',u.firma,firmen().map(fOpt),{free:false,ph:'– Firma wählen –'}):`<input id="uF" list="uFl" value="${esc(u.firma)}"><datalist id="uFl">${firms.map(f=>`<option value="${esc(f)}">`).join('')}</datalist><p class="hint">Tipp: Firmen unter „Stammdaten“ anlegen, dann erscheint hier eine Auswahlliste.</p>`}</div>
@@ -1191,6 +1198,9 @@ async function userForm(u){
   if($('#uSend'))$('#uSend').onclick=async()=>{try{await pb.collection('users').requestPasswordReset(u.email);toast(`Mail an ${u.email} gesendet`,4000)}catch(e){toast('Mail konnte nicht gesendet werden – Mail-Einstellungen in der Verwaltung prüfen.',6000)}};
   $('#uR').onchange=()=>{lastF='';vis()};$('#uAll').onchange=vis;
   $('#uFk').onchange=()=>{const was=mLv(lastF),now=mLv(funkNow());lastF=funkNow();if($('#uR').value==='mitarbeiter'&&was!==now)Object.keys(cur).forEach(k=>{if(cur[k])cur[k]=now});vis()};vis();
+  let avNew=null,avDel=false;
+  $('#uAvF').onchange=async()=>{const f=$('#uAvF').files[0];if(!f)return;try{avNew=await avSquare(f);avDel=false;$('#uAvP').innerHTML=`<img class="av" src="${URL.createObjectURL(avNew)}" alt="" style="width:56px;height:56px;margin:0">`;$('#uAvX').hidden=false}catch(e){toast('Bild konnte nicht gelesen werden')}};
+  $('#uAvX').onclick=()=>{avNew=null;avDel=true;$('#uAvP').innerHTML='<span class="avph">–</span>';$('#uAvX').hidden=true};
   $('#ufOk').onclick=async()=>{
     const inv=n&&$('#uInv')&&$('#uInv').checked;
     const role=$('#uR').value,email=$('#uE').value.trim(),pw=inv?genPw()+genPw():$('#uP').value,firma=$('#uF').value.trim();
@@ -1206,7 +1216,10 @@ async function userForm(u){
     const body={name:$('#uN').value.trim(),email,funktion,firma:role==='nachunternehmer'?firma:'',projects,projects_ro,verified:true};
     if(!self)body.role=role;if(pw){body.password=pw;body.passwordConfirm=pw}
     $('#ufOk').disabled=true;
-    try{if(n)await pb.collection('users').create({...body,emailVisibility:false});else await pb.collection('users').update(u.id,body);
+    try{const rec=n?await pb.collection('users').create({...body,emailVisibility:false}):await pb.collection('users').update(u.id,body);
+      try{if(avNew){const fd=new FormData();fd.append('avatar',avNew,'avatar.jpg');const r2=await pb.collection('users').update(rec.id,fd);if(self&&pb.authStore.record)pb.authStore.record.avatar=r2.avatar}
+        else if(avDel&&u.avatar){await pb.collection('users').update(rec.id,{avatar:null});if(self&&pb.authStore.record)pb.authStore.record.avatar=''}
+        if(avNew||avDel)loadAv()}catch(e){toast('Gespeichert, aber das Bild konnte nicht hochgeladen werden',5000)}
       if(inv){try{await pb.collection('users').requestPasswordReset(email);toast(`Nutzer angelegt, Einladung an ${email} gesendet`,5000)}catch(e){toast('Nutzer angelegt, aber die Mail ging nicht raus – Mail-Einstellungen prüfen und „Einladung erneut senden“ nutzen.',8000)}}
       else toast(n?'Nutzer angelegt':'Gespeichert');openUsers()}
     catch(e){const d=e&&e.response&&e.response.data||{};toast(d.email?'Diese E-Mail ist schon vergeben oder ungültig.':'Speichern fehlgeschlagen ('+(e.message||e.status)+')',5000);$('#ufOk').disabled=false}};

@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Bauabnahme – Einrichtung auf dem Proxmox-Host (in der Proxmox-Shell ausführen)
 #   bash <(curl -fsSL https://raw.githubusercontent.com/ralfseger/bauabnahme/main/deploy/proxmox-setup.sh)
+# Testsystem (eigener Container, eigene Daten, Branch test): am Ende das Wort test anhängen
 set -euo pipefail
 REPO="https://github.com/ralfseger/bauabnahme"
-RAW="https://raw.githubusercontent.com/ralfseger/bauabnahme/main"
-HOST="bauabnahme"
+case "${1:-}" in
+  "") BRANCH=main; HOST=bauabnahme;;
+  test) BRANCH=test; HOST=bauabnahme-test;;
+  *) echo "Unbekannte Angabe '$1'. Erlaubt ist nur: test"; exit 1;;
+esac
+RAW="https://raw.githubusercontent.com/ralfseger/bauabnahme/$BRANCH"
 say(){ printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
 
 command -v pct >/dev/null || { echo "Bitte in der Shell des Proxmox-Hosts ausführen."; exit 1; }
@@ -37,7 +42,7 @@ say "Warte auf Netzwerk"
 for i in $(seq 1 30); do pct exec "$CTID" -- getent hosts github.com >/dev/null 2>&1 && break; sleep 2; done
 
 say "Installiere Bauabnahme im Container"
-pct exec "$CTID" -- bash -c "apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null && curl -fsSL $RAW/deploy/install.sh -o /root/install.sh && ADMIN_EMAIL='$ADMIN_EMAIL' ADMIN_PASS='$ADMIN_PASS' bash /root/install.sh"
+pct exec "$CTID" -- bash -c "apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null && curl -fsSL $RAW/deploy/install.sh -o /root/install.sh && BRANCH='$BRANCH' ADMIN_EMAIL='$ADMIN_EMAIL' ADMIN_PASS='$ADMIN_PASS' bash /root/install.sh"
 
 say "Tailscale anmelden – öffne den angezeigten Link und melde dich an"
 pct exec "$CTID" -- tailscale up --hostname "$HOST"
@@ -48,7 +53,7 @@ URL="$(pct exec "$CTID" -- tailscale funnel status 2>/dev/null | grep -o 'https:
 cat <<DONE
 
 ============================================================
- Bauabnahme ist eingerichtet (Container $CTID)
+ Bauabnahme ist eingerichtet (Container $CTID, $HOST, Branch $BRANCH)
 
  App-Adresse:     ${URL:-https://$HOST.<dein-tailnet>.ts.net}
  Verwaltung:      ${URL:-https://$HOST.<dein-tailnet>.ts.net}/_/

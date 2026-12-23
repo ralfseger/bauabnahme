@@ -24,6 +24,16 @@ Das Skript
 
 Während des Laufs fragt es nach der Admin-E-Mail und zeigt einen Tailscale-Anmeldelink. Am Ende stehen App-Adresse und Admin-Passwort auf dem Bildschirm.
 
+## Testsystem
+
+Zweiter Container `bauabnahme-test` mit eigener Adresse und eigenen Daten. Er folgt dem Branch `test`, der Echtbetrieb folgt `main`.
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/ralfseger/bauabnahme/test/deploy/proxmox-setup.sh) test
+```
+
+Ablauf: Änderungen zuerst nach `test`, dort ausprobieren, dann per Pull Request nach `main`. Den Branch `test` dabei nicht löschen. Im Testsystem nur erfundene Daten verwenden und keinen Mailversand einrichten.
+
 ## Nutzer und Rollen
 
 Nutzer legt der Admin direkt in der App an: Startseite → **Nutzer** → **+ Nutzer**. Eine Selbstregistrierung gibt es nicht.
@@ -42,7 +52,7 @@ Die PocketBase-Verwaltung unter `/_/` ist nur noch für Sonderfälle nötig (Mai
 
 ## Updates
 
-Änderungen in diesem Repository landen automatisch innerhalb von 10 Minuten auf dem Server. Sofort: `pct exec <ID> -- systemctl start bauabnahme-update`.
+Änderungen in diesem Repository landen automatisch innerhalb von 10 Minuten auf dem Server: Branch `main` im Echtbetrieb, Branch `test` im Testsystem. Sofort: `pct exec <ID> -- systemctl start bauabnahme-update`.
 
 ## Datensicherung nach OneDrive
 

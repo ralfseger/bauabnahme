@@ -3,10 +3,11 @@
 set -euo pipefail
 BASE=/opt/bauabnahme
 REPO="https://github.com/ralfseger/bauabnahme"
+BRANCH="${BRANCH:-main}"
 apt-get install -y -qq git unzip >/dev/null
 id bauabnahme >/dev/null 2>&1 || useradd --system --home "$BASE" --shell /usr/sbin/nologin bauabnahme
-mkdir -p "$BASE"
-[ -d "$BASE/app/.git" ] || git clone -q --depth 1 "$REPO" "$BASE/app"
+mkdir -p "$BASE" /etc/bauabnahme; echo "$BRANCH" > /etc/bauabnahme/branch
+[ -d "$BASE/app/.git" ] || git clone -q --depth 1 --branch "$BRANCH" "$REPO" "$BASE/app"
 bash "$BASE/app/deploy/update.sh" --install-binary
 mkdir -p "$BASE/pb_data"; chown -R bauabnahme:bauabnahme "$BASE"
 

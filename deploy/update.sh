@@ -2,12 +2,14 @@
 # Holt neue Versionen aus GitHub und startet bei Änderungen neu.
 set -euo pipefail
 BASE=/opt/bauabnahme; APP="$BASE/app"
+# Echtbetrieb folgt main, Testsystem folgt test (steht je Server in /etc/bauabnahme/branch)
+BRANCH="$(cat /etc/bauabnahme/branch 2>/dev/null || true)"; BRANCH="${BRANCH:-main}"
 G(){ git -c safe.directory="$APP" -C "$APP" "$@"; }
 changed=0
 if [ "${1:-}" != "--install-binary" ]; then
-  G fetch -q --depth 1 origin main
-  if [ "$(G rev-parse HEAD)" != "$(G rev-parse origin/main)" ]; then
-    G reset -q --hard origin/main; changed=1
+  G fetch -q --depth 1 origin "refs/heads/$BRANCH"
+  if [ "$(G rev-parse HEAD)" != "$(G rev-parse FETCH_HEAD)" ]; then
+    G reset -q --hard FETCH_HEAD; changed=1
   fi
 fi
 WANT="$(cat "$APP/deploy/pocketbase-version")"

@@ -105,7 +105,8 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .selbtn{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px;text-align:left;color:inherit}
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}.fchips .chip{min-height:36px;padding:0 12px;font-size:14px}.fchips .chip.s-off{opacity:.55;text-decoration:line-through}
 .avph{display:inline-flex;width:56px;height:56px;border-radius:50%;background:var(--line);align-items:center;justify-content:center;color:var(--muted,#888)}
-.ot{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}.ot th{font-weight:600;text-align:right;padding:6px;border-bottom:2px solid var(--line);vertical-align:bottom}.ot th:first-child,.ot td:first-child{text-align:left}.ot td{text-align:right;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.ot tr.sum td{font-weight:700;border-top:2px solid var(--line)}.ot td.warn{color:#c62828;font-weight:600}
+.ot{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}.ot th{font-weight:600;text-align:right;padding:6px;border-bottom:2px solid var(--line);vertical-align:bottom}.ot th:first-child,.ot td:first-child{text-align:left}.ot td{text-align:right;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.ot tr.grp td{background:var(--line);font-weight:700;text-align:left;padding:4px 6px}.ot tr.sub td{font-style:italic;color:var(--muted,#666)}.og{margin:14px 0 2px;padding:4px 8px;background:var(--line);border-radius:6px}.kpis{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.kpis>div{flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.kpis small{display:block;color:var(--muted,#666)}.kpis b{font-size:18px}
+.ot tr.sum td{font-weight:700;border-top:2px solid var(--line)}.ot td.warn{color:#c62828;font-weight:600}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px}
 .filters input,.filters select,.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
 .rows{display:flex;flex-direction:column;gap:8px}
@@ -281,7 +282,8 @@ const lvOpts=(role,lv,funk)=>{const o=role==='nachunternehmer'?[['','Kein Zugrif
   if(role==='mitarbeiter'&&lv&&lv!==mLv(funk))o.push([lv,(lv==='ro'?'Nur ansehen':'Bearbeiten')+' (bisher)']);
   return o.map(([k,l])=>`<option value="${k}" ${(role==='nachunternehmer'&&lv==='ro'?'rw':lv)===k?'selected':''}>${l}</option>`).join('')};
 const funkOpts=(role,f)=>{const L=FUNK_ROLE[role]||[];return L.map(x=>`<option ${f===x?'selected':''}>${x}</option>`).join('')+(f&&!L.includes(f)?`<option selected value="${esc(f)}">${esc(f)} (bisher)</option>`:'')};
-const isRO=()=>{if(ROLE()!=='mitarbeiter'||!S.pid)return false;const p=ME().projects||'';return !(p==='*'||idsOf(p).includes(S.pid))};
+const isObs=()=>ROLE()==='mitarbeiter'&&ME().funktion==='Beobachter';
+const isRO=()=>{if(ROLE()!=='mitarbeiter'||!S.pid)return false;if(isObs())return true;const p=ME().projects||'';return !(p==='*'||idsOf(p).includes(S.pid))};
 const proj=()=>S.projects.find(p=>p.id===S.pid);
 const pTitle=p=>p.adresse||p.name||'Ohne Adresse';const pSub=p=>p.adresse?(p.name||''):'';
 const pRef=()=>S.colP.doc(S.pid);
@@ -351,8 +353,10 @@ $('#homeBtn').onclick=async()=>{if(!$('#modal').hidden&&S.sheetClose)await S.she
 function render(){if(!S.loaded)return;S.pid?renderProject():renderHome()}
 
 /* ---------- Nur-ansehen-Modus ---------- */
-const RO_HIDE='#addPlan,#place,#plMenu,#noPlan,#uAdd,#uSeed,#dTpl,#dDel,#dSaveTpl,#dMove,#phAdd,#udAdd,#udDel,#editProj,[data-mic],[data-fr],[data-x],[data-fx],[data-sig],[data-sigx],.ph .open,.foot .red';
-function roGuard(){if(!isRO())return;document.querySelectorAll(RO_HIDE).forEach(e=>{if(e.style.display!=='none')e.style.display='none'});
+const RO_HIDE='#udFi,#prN,#prPdf,#uStd,#addPlan,#place,#plMenu,#noPlan,#uAdd,#uSeed,#dTpl,#dDel,#dSaveTpl,#dMove,#phAdd,#udAdd,#udDel,#editProj,[data-mic],[data-fr],[data-x],[data-fx],[data-sig],[data-sigx],.ph .open,.foot .red';
+const OBS_HIDE='#stNew,#sfOk,#sfDel,#gwSeed,#sdSeed,#poBtn,#prN,#prPdf';
+function roGuard(){if(isObs()){document.querySelectorAll(OBS_HIDE).forEach(e=>{if(e.style.display!=='none')e.style.display='none'});document.querySelectorAll('[id^="sf"]:not(#sfX),[id^="sd"]').forEach(e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.tagName)&&!e.disabled)e.disabled=true})}
+  if(!isRO())return;document.querySelectorAll(RO_HIDE).forEach(e=>{if(e.style.display!=='none')e.style.display='none'});
   document.querySelectorAll('#sheet [data-k],#sheet .seg button,#sheet input[type=checkbox],#tb input[data-a],#tb textarea[data-a],#tb select[data-a]').forEach(e=>{if(!e.disabled)e.disabled=true})}
 new MutationObserver(roGuard).observe(document.body,{childList:true,subtree:true});
 
@@ -436,55 +440,159 @@ function renderTab(){const tb=$('#tb');if(!tb)return;if(S.tab==='obj'&&isNU())S.
 const OART=[['Wohnraum',1],['Balkon/Terrasse',0.5],['Abstellraum (Nutzfläche)',0],['Allgemeinfläche',0]];
 const oFak=a=>{const x=OART.find(y=>y[0]===a);return x?x[1]:1};
 const m2=n=>((Math.round((Number(n)||0)*100)/100)||0).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
-const objOf=()=>{const o=proj().objekt||{};return {raeume:o.raeume||[],plan:o.plan||{},notiz:o.notiz||''}};
+const eur=n=>n==null||n===''||isNaN(Number(n))?'–':Number(n).toLocaleString('de-DE',{style:'currency',currency:'EUR',minimumFractionDigits:0,maximumFractionDigits:0});
+const eur2=n=>n==null||n===''||isNaN(Number(n))?'–':Number(n).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const pNum=s=>{s=String(s??'').trim().replace(/\s|€|%|m²/g,'');if(s==='')return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const v=Number(s);return isNaN(v)?NaN:v};
+const fNum=v=>v==null||v===''?'':String(v).replace('.',',');
+const objOf=()=>{const o=proj().objekt||{};return {...o,raeume:o.raeume||[],plan:o.plan||{},notiz:o.notiz||'',expose:o.expose||{},miete:o.miete||{},mieteExtra:o.mieteExtra||[],werte:o.werte||{}}};
 const oWF=r=>r.a==='Abstellraum (Nutzfläche)'||r.a==='Allgemeinfläche'?0:(Number(r.f)||0)*(r.k==null?oFak(r.a):Number(r.k));
 const oNF=r=>r.a==='Abstellraum (Nutzfläche)'||r.a==='Allgemeinfläche'?(Number(r.f)||0):0;
-const oUnits=o=>{const m={};o.raeume.filter(r=>r.a!=='Allgemeinfläche').forEach(r=>{const u=m[r.e]=m[r.e]||{e:r.e,g:new Set(),wf:0,bt:0,nf:0};if(r.a!=='Abstellraum (Nutzfläche)')u.g.add(r.g);if(r.a==='Wohnraum')u.wf+=oWF(r);if(r.a==='Balkon/Terrasse')u.bt+=oWF(r);u.nf+=oNF(r)});
-  return Object.values(m).sort((a,b)=>deCmp(a.e,b.e))};
+/* Geschosse von unten nach oben */
+const gOrd=g=>{const s=String(g||'').toUpperCase().replace(/\s/g,'');if(/^(KG|UG|KELLER)/.test(s))return 0;if(/^(EG|ERDGESCHOSS)/.test(s))return 1;const m=s.match(/^(\d+)\.?OG/);if(m)return 1+Number(m[1]);if(/^OG/.test(s))return 2;if(/^(DG|DACH)/.test(s))return 20;if(/^(SB|SPITZ)/.test(s))return 21;return 15};
+const gCmp=(a,b)=>gOrd(a)-gOrd(b)||deCmp(a,b);
+const oUnits=o=>{const m={};o.raeume.filter(r=>r.a!=='Allgemeinfläche').forEach(r=>{const u=m[r.e]=m[r.e]||{e:r.e,gs:{},wf:0,bt:0,nf:0};if(r.a!=='Abstellraum (Nutzfläche)'&&r.g)u.gs[r.g]=(u.gs[r.g]||0)+1;if(r.a==='Wohnraum')u.wf+=oWF(r);if(r.a==='Balkon/Terrasse')u.bt+=oWF(r);u.nf+=oNF(r)});
+  return Object.values(m).map(u=>({...u,g:Object.keys(u.gs).sort((a,b)=>u.gs[b]-u.gs[a]||gCmp(a,b))[0]||''})).sort((a,b)=>gCmp(a.g,b.g)||deCmp(a.e,b.e))};
 let objChain=Promise.resolve();
-function objSave(o){const p=proj();p.objekt=o;objChain=objChain.then(()=>pRef().update({objekt:o})).catch(e=>toast(errMsg(e)));renderTab();return objChain}
-function renderObj(tb){tb=tb||$('#tb');if(!tb)return;const o=objOf(),ro=roGuardQuiet();const U=oUnits(o);
+/* ganzes objekt ersetzen (gelöschte Einträge bleiben gelöscht) */
+function objPut(o){const p=proj();p.objekt=o;const pid=S.pid,pb=window.__pb;objChain=objChain.then(async()=>{const r=await pb.collection('docs').getOne(pid);await pb.collection('docs').update(pid,{data:{...(r.data||{}),objekt:o}})}).catch(e=>toast(errMsg(e)));return objChain}
+function objSave(o){objPut(o);renderTab();return objChain}
+const OTABS=[['flaeche','Flächenaufmaß'],['expose','Exposé'],['miete','Vermietung'],['werte','Werte']];
+function renderObj(tb){tb=tb||$('#tb');if(!tb)return;S.objTab=S.objTab||'flaeche';
+  tb.innerHTML=`<div class="chips" role="tablist" style="margin-bottom:10px">${OTABS.map(([k,l])=>`<button class="chip ${S.objTab===k?'on':''}" data-ot="${k}">${l}</button>`).join('')}</div><div id="oB"></div>`;
+  tb.querySelectorAll('[data-ot]').forEach(b=>b.onclick=()=>{S.objTab=b.dataset.ot;renderObj()});
+  const box=$('#oB');({flaeche:objFlaeche,expose:objExpose,miete:objMiete,werte:objWerte})[S.objTab](box,objOf(),roGuardQuiet())}
+/* ---- Flächenaufmaß ---- */
+function objFlaeche(box,o,ro){const U=oUnits(o);
   const allg=o.raeume.filter(r=>r.a==='Allgemeinfläche');const sA=allg.reduce((a,r)=>a+(Number(r.f)||0),0);
   const T={wf:0,bt:0,nf:0,pl:0,hasPl:false};U.forEach(u=>{T.wf+=u.wf;T.bt+=u.bt;T.nf+=u.nf;const pl=o.plan[u.e];if(pl!=null&&pl!==''){T.pl+=Number(pl);T.hasPl=true}});
-  const by={};o.raeume.forEach((r,i)=>{(by[r.e]=by[r.e]||[]).push({...r,i})});
-  tb.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Flächen je Mieteinheit</h3>${o.raeume.length?'<button class="btn" id="oCsv">⬇ CSV</button>':''}</div>
+  const ug=Object.fromEntries(U.map(u=>[u.e,u.g]));
+  const rows=o.raeume.map((r,i)=>({...r,i,G:r.a==='Allgemeinfläche'?(r.g||''):(ug[r.e]||r.g||'')}));
+  const geo=[...new Set(rows.map(r=>r.G))].sort(gCmp);
+  const unitRow=u=>{const pl=o.plan[u.e],has=pl!=null&&pl!=='',d=has?u.wf+u.bt-Number(pl):0;return `<tr><td><b>${esc(u.e)}</b></td><td>${m2(u.wf)}</td><td>${m2(u.bt)}</td><td><b>${m2(u.wf+u.bt)}</b></td><td>${m2(u.nf)}</td><td>${ro?(has?m2(pl):'–'):`<button class="mini" data-opl="${esc(u.e)}">${has?m2(pl):'eintragen'}</button>`}</td><td class="${has&&Math.abs(d)>=0.05?'warn':''}">${has?m2(d):''}</td></tr>`};
+  const gs=[...new Set(U.map(u=>u.g))].sort(gCmp);
+  box.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Flächen je Wohneinheit</h3>${o.raeume.length?'<button class="btn" id="oCsv">⬇ CSV</button>':''}</div>
    ${U.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Wohnfläche ohne Balkon</th><th>Balkon/ Terrasse ½</th><th>Wohnfläche gesamt</th><th>Nutzfläche</th><th>lt. Plan</th><th>Abw.</th></tr></thead><tbody>
-   ${U.map(u=>{const pl=o.plan[u.e],has=pl!=null&&pl!=='',d=has?u.wf+u.bt-Number(pl):0;return `<tr><td><b>${esc(u.e)}</b><br><small class="hint">${esc([...u.g].filter(Boolean).join(', '))}</small></td><td>${m2(u.wf)}</td><td>${m2(u.bt)}</td><td><b>${m2(u.wf+u.bt)}</b></td><td>${m2(u.nf)}</td><td>${ro?(has?m2(pl):'–'):`<button class="mini" data-opl="${esc(u.e)}">${has?m2(pl):'eintragen'}</button>`}</td><td class="${has&&Math.abs(d)>=0.05?'warn':''}">${has?m2(d):''}</td></tr>`}).join('')}
+   ${gs.map(g=>{const L=U.filter(u=>u.g===g);const s=L.reduce((a,u)=>({wf:a.wf+u.wf,bt:a.bt+u.bt,nf:a.nf+u.nf}),{wf:0,bt:0,nf:0});
+     return `<tr class="grp"><td colspan="7">${esc(g||'ohne Geschoss')}</td></tr>${L.map(unitRow).join('')}${gs.length>1?`<tr class="sub"><td>Summe ${esc(g||'')}</td><td>${m2(s.wf)}</td><td>${m2(s.bt)}</td><td>${m2(s.wf+s.bt)}</td><td>${m2(s.nf)}</td><td></td><td></td></tr>`:''}`}).join('')}
    <tr class="sum"><td>Summe</td><td>${m2(T.wf)}</td><td>${m2(T.bt)}</td><td>${m2(T.wf+T.bt)}</td><td>${m2(T.nf)}</td><td>${T.hasPl?m2(T.pl):''}</td><td>${T.hasPl?m2(T.wf+T.bt-T.pl):''}</td></tr></tbody></table></div>
    <p style="margin:10px 2px 0"><b>Allgemeinflächen: ${m2(sA)} m²</b> <span class="hint">(${allg.length} Räume)</span></p>
    <p class="hint" style="margin:6px 2px 0">Wohnfläche nach Wohnflächenverordnung: Balkone und Terrassen zur Hälfte. Nutzfläche = Abstellräume außerhalb der Wohnung.</p>`
-   :`<p class="hint">Noch keine Flächen erfasst. Lege Räume mit Einheit, Art und Fläche an – die Übersicht je Mieteinheit rechnet sich daraus.</p>`}</div>
+   :`<p class="hint">Noch keine Flächen erfasst. Lege Räume mit Einheit, Geschoss, Art und Fläche an – die Übersicht je Wohneinheit rechnet sich daraus.</p>`}</div>
    <div class="box"><h3>Hinweise</h3>${ro?`<p style="white-space:pre-wrap">${esc(o.notiz)||'<span class="hint">–</span>'}</p>`:`<textarea id="oNz" rows="4" placeholder="z. B. Grundlage, Annahmen, offene Punkte">${esc(o.notiz)}</textarea>`}</div>
-   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Räume</h3>${ro?'':'<button class="btn y" id="oAdd">+ Raum</button>'}</div>
-   ${Object.keys(by).sort((a,b)=>(a==='Allgemein')-(b==='Allgemein')||deCmp(a,b)).map(e=>`<h4 style="margin:12px 0 4px">${esc(e)}</h4>`+by[e].map(r=>`<button class="dr" data-or="${r.i}" ${ro?'disabled':''}><span><b>${esc(r.r||'Raum')}</b> <small class="hint">${esc([r.g,r.a].filter(Boolean).join(' · '))}${r.h?' · '+esc(r.h):''}</small></span><span>${m2(r.f)} m²${r.a==='Balkon/Terrasse'?' <small class="hint">(½)</small>':''}</span></button>`).join('')).join('')||'<p class="hint">Keine Räume.</p>'}</div>`;
+   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Räume nach Geschoss und Wohneinheit</h3>${ro?'':'<button class="btn y" id="oAdd">+ Raum</button>'}</div>
+   ${geo.map(g=>{const R=rows.filter(r=>r.G===g);const es=[...new Set(R.map(r=>r.e))].sort((a,b)=>(a==='Allgemein')-(b==='Allgemein')||deCmp(a,b));
+     return `<h4 class="og">${esc(g||'ohne Geschoss')}</h4>`+es.map(e=>`<h5 style="margin:8px 0 2px">${esc(e)}</h5>`+R.filter(r=>r.e===e).map(r=>`<button class="dr" data-or="${r.i}" ${ro?'disabled':''}><span><b>${esc(r.r||'Raum')}</b> <small class="hint">${esc([r.g&&r.g!==g?r.g:'',r.a].filter(Boolean).join(' · '))}${r.h?' · '+esc(r.h):''}</small></span><span>${r.f==null?'–':m2(r.f)+' m²'}${r.a==='Balkon/Terrasse'?' <small class="hint">(½)</small>':''}</span></button>`).join('')).join('')}).join('')||'<p class="hint">Keine Räume.</p>'}</div>`;
   if($('#oCsv'))$('#oCsv').onclick=()=>objCsv(o);
   if(ro)return;
-  let t;$('#oNz').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{const n=objOf();n.notiz=e.target.value;proj().objekt=n;objChain=objChain.then(()=>pRef().update({objekt:n})).catch(x=>toast(errMsg(x)))},800)};
+  let t;$('#oNz').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{const n=objOf();n.notiz=e.target.value;objPut(n)},800)};
   $('#oAdd').onclick=()=>objRoom(null);
-  tb.querySelectorAll('[data-or]').forEach(b=>b.onclick=()=>objRoom(Number(b.dataset.or)));
-  tb.querySelectorAll('[data-opl]').forEach(b=>b.onclick=async()=>{const e=b.dataset.opl,n=objOf();const v=await askText(`Wohnfläche lt. Plan für ${e} (m²)`,n.plan[e]!=null?String(n.plan[e]).replace('.',','):'');if(v==null)return;
-    const x=String(v).trim().replace(/\./g,'').replace(',','.');if(x===''){delete n.plan[e]}else if(isNaN(Number(x))){toast('Bitte eine Zahl eingeben');return}else n.plan[e]=Number(x);objSave(n)})}
-function objRoom(i){const o=objOf();const r=i==null?{e:(o.raeume[o.raeume.length-1]||{}).e||'WE 1',g:(o.raeume[o.raeume.length-1]||{}).g||'EG',r:'',a:'Wohnraum',f:'',k:null,h:''}:{...o.raeume[i]};
-  const E=[...new Set(o.raeume.map(x=>x.e).filter(Boolean))];
+  box.querySelectorAll('[data-or]').forEach(b=>b.onclick=()=>objRoom(Number(b.dataset.or)));
+  box.querySelectorAll('[data-opl]').forEach(b=>b.onclick=async()=>{const e=b.dataset.opl,n=objOf();const v=await askText(`Wohnfläche lt. Plan für ${e} (m²)`,fNum(n.plan[e]));if(v==null)return;
+    const x=pNum(v);if(x==null){delete n.plan[e]}else if(isNaN(x)){toast('Bitte eine Zahl eingeben');return}else n.plan[e]=x;objSave(n)})}
+function objRoom(i){const o=objOf();const last=o.raeume[o.raeume.length-1]||{};const r=i==null?{e:last.e||'WE 1',g:last.g||'EG',r:'',a:'Wohnraum',f:'',k:null,h:''}:{...o.raeume[i]};
+  const E=[...new Set(o.raeume.map(x=>x.e).filter(Boolean))],G=[...new Set(['KG','EG','1. OG','2. OG','DG',...o.raeume.map(x=>x.g).filter(Boolean)])].sort(gCmp);
   const b=dlg(`<p><b>${i==null?'Neuer Raum':'Raum bearbeiten'}</b></p>
-   <div class="two"><div class="f"><label for="orE">Einheit</label><input id="orE" list="orEl" value="${esc(r.e)}"><datalist id="orEl">${[...E,'Allgemein'].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div class="f"><label for="orG">Geschoss</label><input id="orG" value="${esc(r.g||'')}"></div></div>
+   <div class="two"><div class="f"><label for="orE">Einheit</label><input id="orE" list="orEl" value="${esc(r.e)}"><datalist id="orEl">${[...E,'Allgemein'].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div class="f"><label for="orG">Geschoss</label><input id="orG" list="orGl" value="${esc(r.g||'')}"><datalist id="orGl">${G.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div></div>
    <div class="f"><label for="orR">Raum</label><input id="orR" value="${esc(r.r||'')}" placeholder="z. B. Wohnen/Essen"></div>
-   <div class="two"><div class="f"><label for="orA">Art</label><select id="orA">${OART.map(([a])=>`<option ${r.a===a?'selected':''}>${a}</option>`).join('')}</select></div><div class="f"><label for="orF">Fläche (m²)</label><input id="orF" inputmode="decimal" value="${r.f===''||r.f==null?'':String(r.f).replace('.',',')}"></div></div>
+   <div class="two"><div class="f"><label for="orA">Art</label><select id="orA">${OART.map(([a])=>`<option ${r.a===a?'selected':''}>${a}</option>`).join('')}</select></div><div class="f"><label for="orF">Fläche (m²)</label><input id="orF" inputmode="decimal" value="${fNum(r.f)}"></div></div>
    <div class="f"><label for="orH">Hinweis</label><input id="orH" value="${esc(r.h||'')}"></div>
    <div class="acts">${i==null?'':'<button class="btn red" data-a="d">Löschen</button>'}<button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Speichern</button></div>`);
   $('#orA').onchange=()=>{if($('#orA').value==='Allgemeinfläche')$('#orE').value='Allgemein'};
   b.onclick=async e=>{const x=e.target.closest('[data-a]');if(!x)return;const n=objOf();
     if(x.dataset.a==='0'){closeDlg();return}
     if(x.dataset.a==='d'){closeDlg();if(!await ask(`Raum „${r.r||'Raum'}“ (${r.e}) löschen?`,'Löschen',true))return;n.raeume.splice(i,1);objSave(n);return}
-    const f=$('#orF').value.trim().replace(/\./g,'').replace(',','.');if(f!==''&&isNaN(Number(f))){toast('Fläche bitte als Zahl, z. B. 12,45');return}
-    const v={e:$('#orE').value.trim()||'WE',g:$('#orG').value.trim(),r:$('#orR').value.trim(),a:$('#orA').value,f:f===''?null:Number(f),k:null,h:$('#orH').value.trim()};
+    const f=pNum($('#orF').value);if(Number.isNaN(f)){toast('Fläche bitte als Zahl, z. B. 12,45');return}
+    const v={e:$('#orE').value.trim()||'WE',g:$('#orG').value.trim(),r:$('#orR').value.trim(),a:$('#orA').value,f,k:null,h:$('#orH').value.trim()};
     if(i==null)n.raeume.push(v);else n.raeume[i]=v;closeDlg();objSave(n)}}
 function objCsv(o){const q=x=>`"${String(x??'').replace(/"/g,'""')}"`,n=x=>x==null||x===''?'':String(Math.round(Number(x)*100)/100).replace('.',',');
-  const L=[['Einheit','Geschoss','Raum','Art','Fläche m²','Anrechnung','Wohnfläche m²','Nutzfläche m²','Hinweis'].map(q).join(';')];
-  o.raeume.forEach(r=>L.push([q(r.e),q(r.g),q(r.r),q(r.a),n(r.f),q(r.a==='Balkon/Terrasse'?'50%':r.a==='Wohnraum'?'100%':'0%'),n(oWF(r)),n(oNF(r)),q(r.h)].join(';')));
-  L.push('');L.push(['Einheit','Wohnfläche ohne Balkon','Balkon/Terrasse ½','Wohnfläche gesamt','Nutzfläche','lt. Plan'].map(q).join(';'));
-  oUnits(o).forEach(u=>L.push([q(u.e),n(u.wf),n(u.bt),n(u.wf+u.bt),n(u.nf),n(o.plan[u.e])].join(';')));
-  S.downloads.save({filename:fnSafe('Objektdaten '+pTitle(proj()))+'.csv',data:new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'})})}
+  const U=oUnits(o),ug=Object.fromEntries(U.map(u=>[u.e,u.g]));
+  const R=o.raeume.map(r=>({...r,G:r.a==='Allgemeinfläche'?r.g:(ug[r.e]||r.g)})).sort((a,b)=>gCmp(a.G,b.G)||(a.e==='Allgemein')-(b.e==='Allgemein')||deCmp(a.e,b.e));
+  const L=[['Geschoss','Einheit','Raum','Lage','Art','Fläche m²','Anrechnung','Wohnfläche m²','Nutzfläche m²','Hinweis'].map(q).join(';')];
+  R.forEach(r=>L.push([q(r.G),q(r.e),q(r.r),q(r.g),q(r.a),n(r.f),q(r.a==='Balkon/Terrasse'?'50%':r.a==='Wohnraum'?'100%':'0%'),n(oWF(r)),n(oNF(r)),q(r.h)].join(';')));
+  L.push('');L.push(['Geschoss','Einheit','Wohnfläche ohne Balkon','Balkon/Terrasse ½','Wohnfläche gesamt','Nutzfläche','lt. Plan'].map(q).join(';'));
+  U.forEach(u=>L.push([q(u.g),q(u.e),n(u.wf),n(u.bt),n(u.wf+u.bt),n(u.nf),n(o.plan[u.e])].join(';')));
+  S.downloads.save({filename:fnSafe('Flaechenaufmass '+pTitle(proj()))+'.csv',data:new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'})})}
+/* ---- gemeinsames Formularfeld ---- */
+const oFld=(id,label,val,ro,o={})=>`<div class="f"><label for="${id}">${label}</label><input id="${id}" ${o.type?`type="${o.type}"`:''} ${o.dec?'inputmode="decimal"':''} value="${esc(val??'')}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${ro?'disabled':''}></div>`;
+/* ---- Exposé ---- */
+function objExpose(box,o,ro){const x=o.expose,U=oUnits(o);const wfA=U.reduce((a,u)=>a+u.wf+u.bt,0),nfA=U.reduce((a,u)=>a+u.nf,0);
+  const wf=x.wf!=null?x.wf:(wfA||null),miete=x.miete!=null?x.miete:(objSollJahr(o)||null);
+  const ppm=x.preis&&wf?x.preis/wf:null,fak=x.preis&&miete?x.preis/miete:null,ren=x.preis&&miete?miete/x.preis*100:null;
+  box.innerHTML=`<div class="box"><h3>Kennzahlen aus dem Exposé</h3>
+   <div class="two">${oFld('exD','Wertstellung / Stand des Exposés',x.datum,ro,{type:'date'})}${oFld('exP','Kaufpreis / Angebotspreis (€)',fNum(x.preis),ro,{dec:1})}</div>
+   <div class="two">${oFld('exW','Wohnfläche (m²)',fNum(x.wf),ro,{dec:1,ph:wfA?m2(wfA)+' aus Flächenaufmaß':''})}${oFld('exN','Nutzfläche (m²)',fNum(x.nf),ro,{dec:1,ph:nfA?m2(nfA)+' aus Flächenaufmaß':''})}</div>
+   <div class="two">${oFld('exG','Grundstücksfläche (m²)',fNum(x.grund),ro,{dec:1})}${oFld('exB','Baujahr / Fertigstellung',x.baujahr,ro)}</div>
+   <div class="two">${oFld('exE','Wohneinheiten',fNum(x.einheiten),ro,{dec:1,ph:U.length?String(U.length):''})}${oFld('exS','Stellplätze',fNum(x.stellpl),ro,{dec:1})}</div>
+   <div class="two">${oFld('exM','Jahresnettokaltmiete Soll (€)',fNum(x.miete),ro,{dec:1,ph:objSollJahr(o)?eur(objSollJahr(o))+' aus Vermietung':''})}${oFld('exK','Energieeffizienz / Energiebedarf',x.energie,ro,{ph:'z. B. A+, 25 kWh/(m²·a)'})}</div>
+   <div class="kpis"><div><small>Preis je m² Wohnfläche</small><b>${ppm?eur2(ppm):'–'}</b></div><div><small>Kaufpreisfaktor</small><b>${fak?fak.toLocaleString('de-DE',{maximumFractionDigits:1})+'-fach':'–'}</b></div><div><small>Bruttorendite</small><b>${ren?ren.toLocaleString('de-DE',{maximumFractionDigits:2})+' %':'–'}</b></div></div>
+   <p class="hint" style="margin:6px 2px 0">Leere Felder Wohnfläche, Einheiten und Miete rechnen mit den Werten aus Flächenaufmaß und Vermietung.</p></div>
+   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Weitere Kennzahlen</h3>${ro?'':'<button class="btn" id="exKA">+ Kennzahl</button>'}</div>
+   ${(x.kz||[]).map((k,i)=>`<div class="two" style="align-items:end"><div class="f"><input data-kl="${i}" value="${esc(k.l||'')}" placeholder="Bezeichnung" ${ro?'disabled':''}></div><div class="f" style="display:flex;gap:6px"><input data-kv="${i}" value="${esc(k.v||'')}" placeholder="Wert" ${ro?'disabled':''} style="flex:1">${ro?'':`<button class="btn" data-kx="${i}" aria-label="Kennzahl löschen">✕</button>`}</div></div>`).join('')||'<p class="hint">z. B. Lage, Heizungsart, Ausstattung, Vermarktungsstand.</p>'}</div>
+   <div class="box"><h3>Exposé-Datei</h3>${x.datei?`<div class="loc"><button class="btn" id="exOpen">📄 ${esc(x.dateiName||'Exposé')}</button>${ro?'':'<button class="btn" id="exDel">Entfernen</button>'}</div>`:'<p class="hint">Noch keine Datei hinterlegt.</p>'}${ro?'':`<label class="btn" style="cursor:pointer;margin-top:8px">${x.datei?'Andere Datei':'Datei hochladen'}<input type="file" id="exF" accept="application/pdf,image/*" hidden></label>`}</div>`;
+  if($('#exOpen'))$('#exOpen').onclick=()=>window.open(blobUrl(x.datei),'_blank');
+  if(ro)return;
+  const set=(k,v)=>{const n=objOf();n.expose={...n.expose,[k]:v};objPut(n);return n};
+  [['exD','datum','t'],['exP','preis'],['exW','wf'],['exN','nf'],['exG','grund'],['exB','baujahr','t'],['exE','einheiten'],['exS','stellpl'],['exM','miete'],['exK','energie','t']].forEach(([id,k,t])=>{$('#'+id).onchange=e=>{let v=e.target.value.trim();if(!t){v=pNum(v);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}}else if(v==='')v=null;set(k,v);objExpose(box,objOf(),ro)}});
+  box.querySelectorAll('[data-kl],[data-kv]').forEach(inp=>inp.onchange=()=>{const n=objOf(),kz=[...(n.expose.kz||[])];const i=Number(inp.dataset.kl??inp.dataset.kv);kz[i]={...kz[i],[inp.dataset.kl!=null?'l':'v']:inp.value.trim()};set('kz',kz)});
+  box.querySelectorAll('[data-kx]').forEach(b=>b.onclick=()=>{const n=objOf(),kz=[...(n.expose.kz||[])];kz.splice(Number(b.dataset.kx),1);set('kz',kz);objExpose(box,objOf(),ro)});
+  $('#exKA').onclick=()=>{const n=objOf();set('kz',[...(n.expose.kz||[]),{l:'',v:''}]);objExpose(box,objOf(),ro)};
+  if($('#exDel'))$('#exDel').onclick=async()=>{if(!await ask('Exposé-Datei entfernen?','Entfernen',true))return;const old=x.datei;const n=objOf();n.expose={...n.expose,datei:null,dateiName:null};await objPut(n);dropAsset(old);objExpose(box,objOf(),ro)};
+  $('#exF').onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('Datei wird hochgeladen …',20000);try{const old=x.datei;const id=await upload(f);const n=objOf();n.expose={...n.expose,datei:id,dateiName:f.name};await objPut(n);dropAsset(old);toast('Exposé gespeichert');objExpose(box,objOf(),ro)}catch(err){toast(errMsg(err))}}}
+/* ---- Vermietung ---- */
+const MST=[['vermietet','vermietet'],['leer','Leerstand'],['reserviert','reserviert'],['eigen','Eigennutzung']];
+const objMieteRows=o=>{const U=oUnits(o);return [...U.map(u=>({e:u.e,g:u.g,wf:u.wf+u.bt})),...o.mieteExtra.filter(e=>!U.some(u=>u.e===e)).map(e=>({e,g:'',wf:null,extra:true}))]};
+const objSollJahr=o=>objMieteRows(o).reduce((a,r)=>a+(Number((o.miete[r.e]||{}).kalt)||0),0)*12;
+function objMiete(box,o,ro){const R=objMieteRows(o);let sK=0,sN=0,sWF=0,nV=0,nL=0;
+  R.forEach(r=>{const m=o.miete[r.e]||{};const k=Number(m.kalt)||0;sK+=k;sN+=Number(m.nk)||0;if(k&&r.wf)sWF+=r.wf;if(m.status==='vermietet')nV++;if(m.status==='leer')nL++});
+  box.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Mieter und Sollmiete</h3>${ro?'':'<button class="btn" id="mAdd">+ Einheit</button>'}</div>
+   ${R.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Mieter</th><th>Status</th><th>Wohnfläche</th><th>Sollmiete kalt / Monat</th><th>€/m²</th><th>NK-Voraus­zahlung</th></tr></thead><tbody>
+   ${R.map(r=>{const m=o.miete[r.e]||{};const k=Number(m.kalt)||0;const st=(MST.find(s=>s[0]===m.status)||[])[1]||'';return `<tr ${ro?'':`data-me="${esc(r.e)}" style="cursor:pointer"`}><td><b>${esc(r.e)}</b>${r.g?`<br><small class="hint">${esc(r.g)}</small>`:''}</td><td style="text-align:left">${esc(m.mieter||'')}${m.beginn?`<br><small class="hint">seit ${esc(fmtD(m.beginn))}</small>`:''}</td><td style="text-align:left">${esc(st)}</td><td>${r.wf?m2(r.wf):'–'}</td><td>${k?eur2(k):'–'}</td><td>${k&&r.wf?eur2(k/r.wf):'–'}</td><td>${m.nk?eur2(m.nk):'–'}</td></tr>`}).join('')}
+   <tr class="sum"><td>Summe</td><td></td><td style="text-align:left">${nV} verm. · ${nL} leer</td><td>${m2(R.reduce((a,r)=>a+(r.wf||0),0))}</td><td>${eur2(sK)}</td><td>${sK&&sWF?eur2(sK/sWF):'–'}</td><td>${eur2(sN)}</td></tr></tbody></table></div>
+   <div class="kpis"><div><small>Sollmiete kalt / Jahr</small><b>${eur(sK*12)}</b></div><div><small>Ø Miete je m²</small><b>${sK&&sWF?eur2(sK/sWF):'–'}</b></div><div><small>Einheiten</small><b>${R.length}</b></div></div>
+   ${ro?'':'<p class="hint" style="margin:6px 2px 0">Zeile antippen, um Mieter und Sollmiete einzutragen. Einheiten kommen aus dem Flächenaufmaß; Stellplätze o. Ä. über „+ Einheit“.</p>'}`
+   :'<p class="hint">Noch keine Einheiten. Sie entstehen aus dem Flächenaufmaß; weitere (z. B. Stellplätze) über „+ Einheit“.</p>'}</div>`;
+  if(ro)return;
+  $('#mAdd').onclick=async()=>{const v=await askText('Name der Einheit (z. B. Stellplatz 1)','');if(!v||!v.trim())return;const n=objOf();if(objMieteRows(n).some(r=>r.e===v.trim())){toast('Diese Einheit gibt es schon');return}n.mieteExtra=[...n.mieteExtra,v.trim()];objSave(n)};
+  box.querySelectorAll('[data-me]').forEach(tr=>tr.onclick=()=>objMieter(tr.dataset.me))}
+function objMieter(e){const o=objOf(),m=o.miete[e]||{},extra=o.mieteExtra.includes(e)&&!oUnits(o).some(u=>u.e===e);
+  const b=dlg(`<p><b>${esc(e)}</b></p>
+   <div class="two">${oFld('mmN','Mieter',m.mieter,false)}<div class="f"><label for="mmS">Status</label><select id="mmS"><option value="">–</option>${MST.map(([k,l])=>`<option value="${k}" ${m.status===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
+   <div class="two">${oFld('mmB','Mietbeginn',m.beginn,false,{type:'date'})}${oFld('mmK','Sollmiete kalt / Monat (€)',fNum(m.kalt),false,{dec:1})}</div>
+   <div class="two">${oFld('mmV','Nebenkostenvorauszahlung / Monat (€)',fNum(m.nk),false,{dec:1})}${oFld('mmO','Notiz',m.notiz,false)}</div>
+   <div class="acts">${extra?'<button class="btn red" data-a="d">Einheit löschen</button>':''}<button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Speichern</button></div>`);
+  b.onclick=async ev=>{const x=ev.target.closest('[data-a]');if(!x)return;if(x.dataset.a==='0'){closeDlg();return}const n=objOf();
+    if(x.dataset.a==='d'){closeDlg();if(!await ask(`Einheit „${e}“ löschen?`,'Löschen',true))return;n.mieteExtra=n.mieteExtra.filter(y=>y!==e);delete n.miete[e];objSave(n);return}
+    const k=pNum($('#mmK').value),nk=pNum($('#mmV').value);if(Number.isNaN(k)||Number.isNaN(nk)){toast('Beträge bitte als Zahl, z. B. 850 oder 850,50');return}
+    n.miete={...n.miete,[e]:{mieter:$('#mmN').value.trim(),status:$('#mmS').value,beginn:$('#mmB').value||null,kalt:k,nk,notiz:$('#mmO').value.trim()}};closeDlg();objSave(n)}}
+/* ---- Werte ---- */
+function objWerte(box,o,ro){const w=o.werte,rows=[...(w.rows||[])].map((r,i)=>({...r,i})).sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')));
+  const bmg=w.ahk!=null?(Number(w.ahk)||0)-(Number(w.boden)||0):null,afa=bmg!=null&&w.satz?bmg*w.satz/100:null;
+  box.innerHTML=`<div class="box"><h3>Grundlagen der Abschreibung</h3>
+   <div class="two">${oFld('wA','Anschaffungs-/Herstellungskosten (€)',fNum(w.ahk),ro,{dec:1})}${oFld('wB','davon Grund und Boden (€)',fNum(w.boden),ro,{dec:1})}</div>
+   <div class="two">${oFld('wS','AfA-Satz (% p. a.)',fNum(w.satz),ro,{dec:1,ph:'z. B. 2 oder 3'})}${oFld('wD','AfA-Beginn',w.beginn,ro,{type:'date'})}</div>
+   <div class="kpis"><div><small>AfA-Bemessungsgrundlage</small><b>${bmg!=null?eur(bmg):'–'}</b></div><div><small>AfA pro Jahr</small><b>${afa!=null?eur(afa):'–'}</b></div><div><small>Nutzungsdauer</small><b>${w.satz?Math.round(100/w.satz)+' Jahre':'–'}</b></div></div></div>
+   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Buchwerte, Marktwerte, Abschreibungen</h3>${ro?'':'<button class="btn y" id="wAdd">+ Stichtag</button>'}</div>
+   ${rows.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Stichtag</th><th>Buchwert</th><th>Marktwert</th><th>Abschreibung im Jahr</th><th>Markt- minus Buchwert</th><th>Quelle</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr ${ro?'':`data-wr="${r.i}" style="cursor:pointer"`}><td><b>${r.datum?esc(fmtD(r.datum)):'–'}</b></td><td>${eur(r.buchwert)}</td><td>${eur(r.marktwert)}</td><td>${eur(r.afa)}</td><td>${r.buchwert!=null&&r.marktwert!=null?eur(r.marktwert-r.buchwert):'–'}</td><td style="text-align:left">${esc(r.quelle||'')}</td></tr>`).join('')}</tbody></table></div>`
+   :'<p class="hint">Noch keine Werte. Lege je Stichtag Buchwert, Marktwert und die Abschreibung des Jahres an.</p>'}</div>`;
+  if(ro)return;
+  const set=(k,v)=>{const n=objOf();n.werte={...n.werte,[k]:v};objPut(n)};
+  [['wA','ahk'],['wB','boden'],['wS','satz'],['wD','beginn','t']].forEach(([id,k,t])=>{$('#'+id).onchange=e=>{let v=e.target.value.trim();if(!t){v=pNum(v);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}}else if(v==='')v=null;set(k,v);objWerte(box,objOf(),ro)}});
+  $('#wAdd').onclick=()=>objWert(null,afa);
+  box.querySelectorAll('[data-wr]').forEach(tr=>tr.onclick=()=>objWert(Number(tr.dataset.wr),afa))}
+function objWert(i,afa){const o=objOf(),L=o.werte.rows||[];const last=[...L].sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')))[0];
+  const r=i==null?{datum:`${new Date().getFullYear()-1}-12-31`,buchwert:last&&last.buchwert!=null&&afa?Math.round(last.buchwert-afa):null,marktwert:null,afa:afa?Math.round(afa):null,quelle:''}:{...L[i]};
+  const b=dlg(`<p><b>${i==null?'Neuer Stichtag':'Stichtag bearbeiten'}</b></p>
+   <div class="two">${oFld('wrD','Stichtag',r.datum,false,{type:'date'})}${oFld('wrQ','Quelle',r.quelle,false,{ph:'z. B. Jahresabschluss, Gutachten'})}</div>
+   <div class="two">${oFld('wrB','Buchwert (€)',fNum(r.buchwert),false,{dec:1})}${oFld('wrM','Marktwert (€)',fNum(r.marktwert),false,{dec:1})}</div>
+   ${oFld('wrA','Abschreibung im Jahr (€)',fNum(r.afa),false,{dec:1})}
+   ${i==null&&last&&afa?'<p class="hint">Buchwert vorgeschlagen: letzter Buchwert minus AfA pro Jahr.</p>':''}
+   <div class="acts">${i==null?'':'<button class="btn red" data-a="d">Löschen</button>'}<button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Speichern</button></div>`);
+  b.onclick=async ev=>{const x=ev.target.closest('[data-a]');if(!x)return;if(x.dataset.a==='0'){closeDlg();return}const n=objOf(),rows=[...(n.werte.rows||[])];
+    if(x.dataset.a==='d'){closeDlg();if(!await ask('Diesen Stichtag löschen?','Löschen',true))return;rows.splice(i,1);n.werte={...n.werte,rows};objSave(n);return}
+    const v={datum:$('#wrD').value||null,quelle:$('#wrQ').value.trim(),buchwert:pNum($('#wrB').value),marktwert:pNum($('#wrM').value),afa:pNum($('#wrA').value)};
+    if([v.buchwert,v.marktwert,v.afa].some(Number.isNaN)){toast('Beträge bitte als Zahl');return}
+    if(i==null)rows.push(v);else rows[i]=v;n.werte={...n.werte,rows};closeDlg();objSave(n)}}
 function renderNuProt(tb){tb=tb||$('#tb');if(!tb||S.tab!=='report')return;const L=S.prot.filter(x=>x.pdf&&x.status!=='entwurf').sort((x,y)=>(y.nr||0)-(x.nr||0));
   tb.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Protokolle</h3>${L.length?'<button class="btn" id="npDl">⬇ PDFs</button>':''}</div>${L.length?L.map(x=>`<button class="dr" data-np="${esc(x.id)}"><span><b>Nr. ${x.nr||'–'} · ${esc(x.titel||'Protokoll')}</b> ${x.datum?esc(fmtD(x.datum)):''}<br><small class="hint">${esc(x.firma||'')}</small></span>${pstPill(x.status)}</button>`).join(''):'<p class="hint">Noch keine unterschriebenen Protokolle für deine Firma.</p>'}</div>`;
   if($('#npDl'))$('#npDl').onclick=protDownload;
@@ -674,12 +782,15 @@ const UNT_STD=[
 ['C','Bedienungs- und Wartungsanleitungen der technischen Anlagen',0],
 ['C','Aufzug: Notfallplan, Notbefreiungsanleitung und Wartungsunterlagen',1],
 ['C','Übersicht wiederkehrender Prüfungen und Wartungen',0]];
+/* Standard-Dokumentenliste: aus den Stammdaten (Reiter „Dokumente“), sonst eingebaute Vorlage */
+const dokStamm=()=>(S.stamm||[]).filter(x=>x.typ==='unterlage').sort((a,b)=>deCmp(a.gruppe,b.gruppe)||(a.nr||0)-(b.nr||0)||deCmp(a.titel,b.titel));
+const untStd=()=>{const L=dokStamm();return L.length?L.map(x=>[x.gruppe||'D',x.titel||x.name,x.sicher?1:0]):UNT_STD};
 const uOpen=u=>u.status==='fehlt'||u.status==='erhalten';
 function uCounts(L){const c={fehlt:0,erhalten:0,geprueft:0,ne:0,t:L.length,sf:0};L.forEach(u=>{c[u.status]=(c[u.status]||0)+1;if(u.sicher&&uOpen(u))c.sf++});c.req=c.t-c.ne;return c}
 function untCardHtml(c){if(!c||!c.t)return '';return `<div class="leg">Unterlagen: <b>${c.geprueft||0} / ${c.req||0}</b> geprüft${c.fehlt?` · ${c.fehlt} fehlen`:''}${c.sf?` · <span class="late">${c.sf} sicherheitsrelevant offen</span>`:''}</div>`}
 function uBarHtml(c){if(!c.req)return '<div class="bar"></div>';return `<div class="bar">${['geprueft','erhalten','fehlt'].map(k=>`<i class="u-${k}" style="width:${(c[k]||0)/c.req*100}%"></i>`).join('')}</div>`}
 let uCntT;function syncUCounts(){if(isNU()||!S.untReady)return;clearTimeout(uCntT);uCntT=setTimeout(()=>{const p=proj();if(!p)return;const c=uCounts(S.unt),o=p.unt||{};if(['fehlt','erhalten','geprueft','ne','t','sf','req'].some(k=>(o[k]||0)!==(c[k]||0)))pRef().update({unt:c}).catch(()=>{})},1500)}
-async function seedUnt(pref){if(S.seeding)return;S.seeding=true;try{const t=Date.now();for(let i=0;i<UNT_STD.length;i++){const [g,titel,si]=UNT_STD[i];await pref.collection('unterlagen').doc().set({nr:i+1,gruppe:g,titel,sicher:!!si,status:'fehlt',eingang:'',bemerkung:'',dateien:[],created:t+i,updated:t})}}finally{S.seeding=false}}
+async function seedUnt(pref){if(S.seeding)return;S.seeding=true;try{const t=Date.now();const STD=untStd();for(let i=0;i<STD.length;i++){const [g,titel,si]=STD[i];await pref.collection('unterlagen').doc().set({nr:i+1,gruppe:g,titel,sicher:!!si,status:'fehlt',eingang:'',bemerkung:'',dateien:[],created:t+i,updated:t})}}finally{S.seeding=false}}
 const UF=[['','Alle'],['fehlt','Fehlend'],['erhalten','Ungeprüft'],['geprueft','Geprüft'],['ne','Nicht erforderlich'],['sicher','Sicherheitsrelevant']];
 const uFilt=u=>(!S.uf||(S.uf==='sicher'?u.sicher:u.status===S.uf))&&(!S.ufi||(S.ufi==='__ohne'?!u.firma:u.firma===S.ufi));
 const uFirms=()=>[...new Set(S.unt.map(u=>u.firma).filter(Boolean))].sort(deCmp);
@@ -704,6 +815,14 @@ function dlDialog(title,groups,zipName){const G=groups.filter(g=>g.files.length)
       $('#dlH').textContent='ZIP wird erstellt …';const blob=await zip.generateAsync({type:'blob'});closeDlg();
       const x=await S.downloads.save({filename:fnSafe(zipName)+'.zip',data:blob});if(x&&x.status==='saved')toast(`${L.length} Dateien gespeichert`)}
     catch(err){a.disabled=false;toast('Herunterladen fehlgeschlagen: '+(err.message||err),5000)}}}
+/* Neue Standardpositionen ins Projekt übernehmen – bestehende bleiben unverändert */
+function untStdSync(){const have=new Set(S.unt.map(u=>String(u.titel||'').trim().toLowerCase()));const M=untStd().filter(([,t])=>!have.has(String(t).trim().toLowerCase()));
+  if(!M.length){toast('Alle Standardpositionen sind schon im Projekt');return}
+  const b=dlg(`<p><b>Standardpositionen ergänzen</b></p><p class="hint">Diese ${M.length} Positionen der Standardliste fehlen im Projekt. Bestehende Positionen bleiben unverändert.</p>
+   <div style="max-height:45vh;overflow:auto">${M.map(([g,t,si],i)=>`<label class="ck" style="margin:6px 0"><input type="checkbox" data-m="${i}" checked> <span>${esc(t)}<br><small class="hint">${esc(UGL[g]||g)}${si?' · sicherheitsrelevant':''}</small></span></label>`).join('')}</div>
+   <div class="acts"><button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Übernehmen</button></div>`);
+  b.onclick=async e=>{const a=e.target.closest('[data-a]');if(!a)return;const sel=[...b.querySelectorAll('[data-m]:checked')].map(c=>M[Number(c.dataset.m)]);closeDlg();if(a.dataset.a!=='1'||!sel.length)return;
+    let nr=S.unt.reduce((m,u)=>Math.max(m,u.nr||0),0);const t=Date.now();try{for(const [g,titel,si] of sel){nr++;await colU().doc().set({nr,gruppe:g,titel,sicher:!!si,status:'fehlt',eingang:'',bemerkung:'',dateien:[],firma:'',created:t+nr,updated:t})}toast(`${sel.length} Position${sel.length>1?'en':''} ergänzt`)}catch(err){toast(errMsg(err))}}}
 function untDownload(){const L=S.unt.filter(uFilt).filter(u=>(u.dateien||[]).length).sort((a,b)=>(a.nr||0)-(b.nr||0));
   dlDialog('Unterlagen herunterladen',L.map(u=>({label:`${u.nr} ${u.titel||''}${u.firma?' – '+u.firma:''}`,dir:`${String(u.nr).padStart(2,'0')} ${u.titel||''}`,files:u.dateien.map((f,i)=>({id:f.id,name:f.name||`Datei ${i+1}`}))})),'Unterlagen '+pTitle(proj()))}
 function protDownload(){const L=S.prot.filter(x=>x.pdf&&(!isNU()||x.status!=='entwurf'));const by={};L.forEach(x=>{(by[x.firma||'Gesamtprojekt']=by[x.firma||'Gesamtprojekt']||[]).push(x)});
@@ -712,7 +831,7 @@ function renderUnt(tb){
   if(!S.untReady){tb.innerHTML='<p class="hint">Wird geladen …</p>';return}
   if(!S.unt.length&&isNU()){tb.innerHTML='<div class="empty"><h2>Keine Unterlagen zugeordnet</h2><p>Deiner Firma sind in diesem Projekt noch keine Unterlagen zugewiesen.</p></div>';return}
   if(!S.unt.length){
-    tb.innerHTML=`<div class="empty"><h2>${S.seeding?'Unterlagenliste wird angelegt …':'Noch keine Unterlagenliste'}</h2><p>Die Standardliste umfasst ${UNT_STD.length} Positionen für ein Mehrfamilienhaus: Prüfbescheinigungen, Fachunternehmererklärungen und Revisionsunterlagen. Anlagen, die es im Projekt nicht gibt, markierst du danach als „Nicht erforderlich“.</p>${S.seeding?'':'<div class="loc" style="justify-content:center"><button class="btn y" id="uSeed">Standardliste anlegen</button><button class="btn" id="uAdd">+ Einzelne Position</button></div>'}</div>`;
+    tb.innerHTML=`<div class="empty"><h2>${S.seeding?'Unterlagenliste wird angelegt …':'Noch keine Unterlagenliste'}</h2><p>Die Standardliste umfasst ${untStd().length} Positionen für ein Mehrfamilienhaus: Prüfbescheinigungen, Fachunternehmererklärungen und Revisionsunterlagen. Anlagen, die es im Projekt nicht gibt, markierst du danach als „Nicht erforderlich“.</p>${S.seeding?'':'<div class="loc" style="justify-content:center"><button class="btn y" id="uSeed">Standardliste anlegen</button><button class="btn" id="uAdd">+ Einzelne Position</button></div>'}</div>`;
     if($('#uSeed'))$('#uSeed').onclick=async()=>{$('#uSeed').disabled=true;try{await seedUnt(pRef());toast('Standardliste angelegt')}catch(e){toast(errMsg(e))}};
     if($('#uAdd'))$('#uAdd').onclick=addUnt;return}
   const c=uCounts(S.unt),pct=c.req?Math.round((c.geprueft||0)/c.req*100):0;
@@ -720,11 +839,11 @@ function renderUnt(tb){
    <div class="leg">${UST.filter(([k])=>k!=='ne').map(([k,l])=>`<span><i class="dot u-${k}"></i>${l} <b>${c[k]||0}</b></span>`).join('')}${c.sf?`<span class="late">${c.sf} sicherheitsrelevant noch offen</span>`:''}</div></div>
   <div class="chips scroll">${UF.map(([k,l])=>`<button class="chip ${S.uf===k?'on':''}" data-uf="${k}">${l}</button>`).join('')}</div>
   ${!isNU()&&uFirms().length?`<div class="f" style="margin:6px 0"><select id="uFf" aria-label="Nach Firma filtern"><option value="">Alle Firmen</option>${uFirms().map(f=>`<option ${S.ufi===f?'selected':''}>${esc(f)}</option>`).join('')}<option value="__ohne" ${S.ufi==='__ohne'?'selected':''}>Ohne Firma</option></select></div>`:''}
-  <div class="ptools"><span class="hint" id="uc"></span><span class="sp"></span><button class="btn" id="uDl">⬇ Dateien</button>${isNU()?'':'<button class="btn" id="uPdf">PDF / Fehlliste</button><button class="btn" id="uAdd">+ Position</button>'}</div>
+  <div class="ptools"><span class="hint" id="uc"></span><span class="sp"></span><button class="btn" id="uDl">⬇ Dateien</button>${isNU()?'':'<button class="btn" id="uStd">Standard abgleichen</button><button class="btn" id="uPdf">PDF / Fehlliste</button><button class="btn" id="uAdd">+ Position</button>'}</div>
   <div id="uRows"></div>`;
   tb.querySelectorAll('[data-uf]').forEach(b=>b.onclick=()=>{S.uf=b.dataset.uf;renderUnt(tb)});
   if($('#uFf'))$('#uFf').onchange=e=>{S.ufi=e.target.value;renderUnt(tb)};
-  if($('#uAdd'))$('#uAdd').onclick=addUnt;if($('#uPdf'))$('#uPdf').onclick=untPdfDlg;$('#uDl').onclick=untDownload;
+  if($('#uAdd'))$('#uAdd').onclick=addUnt;if($('#uPdf'))$('#uPdf').onclick=untPdfDlg;$('#uDl').onclick=untDownload;if($('#uStd'))$('#uStd').onclick=untStdSync;
   const L=S.unt.filter(uFilt);$('#uc').textContent=`${L.length} von ${S.unt.length} Positionen`;
   const keys=[...UGR.map(([k])=>k),...new Set(S.unt.map(u=>u.gruppe).filter(g=>!UGL[g]))];
   $('#uRows').innerHTML=keys.map(g=>{const a=L.filter(u=>(u.gruppe||'D')===g);if(!a.length)return '';const all=S.unt.filter(u=>(u.gruppe||'D')===g);
@@ -1217,14 +1336,20 @@ async function openUsers(){
   const box=$('#uB');if(!box)return;
   const pn=u=>{if(u.role==='admin')return 'alle Projekte (Admin)';if(u.projects==='*')return u.role==='nachunternehmer'?'alle Projekte':'alle Projekte bearbeiten';if(u.projects_ro==='*')return 'alle Projekte ansehen';const nm=v=>idsOf(v).map(i=>S.projects.find(p=>p.id===i)).filter(Boolean).map(pTitle);const rw=nm(u.projects),ro=u.role==='mitarbeiter'?nm(u.projects_ro):[];
     return [rw.length&&(u.role==='nachunternehmer'?'':'bearbeiten: ')+rw.join(', '),ro.length&&'ansehen: '+ro.join(', ')].filter(Boolean).join(' · ')||'keine Projekte'};
-  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: Projektleitung bearbeitet, Beobachter sieht nur – jeweils in den zugewiesenen Projekten · Nachunternehmer (Bauleitung, Architekt, Fachplaner, Sachverständiger, Objektverwaltung, Ansprechpartner Firma): nur was ihre Firma betrifft und Mängel, bei denen sie zuständige Person sind; dürfen Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span>${u.avatar?`<img class="av" src="${esc(avUrl(u))}" alt="" style="width:28px;height:28px">`:''}<b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}${u.funktion?' · '+esc(u.funktion):''}</span>`:'<span class="pill warn">keine Rolle</span>'}${u.role&&!u.funktion?'<span class="pill warn">Funktion fehlt</span>':''}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
+  box.innerHTML=`<p class="hint">Admin: alles · Mitarbeiter: Projektleitung bearbeitet, Beobachter sieht nur – jeweils in den zugewiesenen Projekten · Nachunternehmer (Bauleitung, Architekt, Fachplaner, Sachverständiger, Objektverwaltung, Ansprechpartner Firma): nur was ihre Firma betrifft und Mängel, bei denen sie zuständige Person sind; dürfen Status „In Bearbeitung/Erledigt“, Fotos und Rückmeldung ergänzen.</p>`+L.map(u=>`<button class="dr" data-u="${esc(u.id)}"><span>${u.avatar?`<img class="av" src="${esc(avUrl(u))}" alt="" style="width:28px;height:28px">`:''}<b>${esc(u.name||u.email)}</b>${u.role?`<span class="pill">${esc(RL[u.role]||u.role)}${u.funktion?' · '+esc(u.funktion):''}</span>`:'<span class="pill warn">keine Rolle</span>'}${u.role&&!u.funktion?'<span class="pill warn">Funktion fehlt</span>':''}${personOf(u.email)?'':'<span class="pill warn">keine Person</span>'}<small>${esc(u.email)}${u.firma?' · '+esc(u.firma):''}</small><small>${esc(pn(u))}</small></span><span>›</span></button>`).join('');
   box.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>userForm(L.find(u=>u.id===b.dataset.u)));
 }
-async function userForm(u){
-  const pb=window.__pb,n=!u;u=u||{role:'nachunternehmer',projects:'',name:'',email:'',firma:''};
+const personOf=email=>personen().find(p=>p.email&&email&&p.email.toLowerCase()===String(email).toLowerCase());
+async function userForm(u,pre){
+  const pb=window.__pb,n=!u;u=u||(pre?{role:f2role(pre.funktion),funktion:pre.funktion||'',projects:'',name:pre.name||'',email:pre.email||'',firma:pre.firma||''}:{role:'nachunternehmer',projects:'',name:'',email:'',firma:''});
+  let users=[];if(n){try{users=await pb.collection('users').getFullList({fields:'email'})}catch(e){}}
+  const freeP=personen().filter(p=>p.email&&!users.some(x=>(x.email||'').toLowerCase()===p.email.toLowerCase())).sort((a,b)=>deCmp(a.name,b.name));
+  const linked=!n&&personOf(u.email);
   let firms=[];try{const ds=await pb.collection('docs').getFullList({filter:'kind="defect"',fields:'firma'});firms=[...new Set(ds.map(d=>d.firma).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'))}catch(e){}
   const sel=new Set((u.projects||'').split(/[\s,]+/).filter(Boolean));const all=u.projects==='*';const self=u.id&&u.id===ME().id;
   openSheet(`<div class="sh"><h2>${n?'Neuer Nutzer':'Nutzer bearbeiten'}</h2><button class="btn" id="ufX">Zurück</button></div><div class="sb">
+  ${n?`<div class="f"><label for="uPer">Person aus den Stammdaten *</label><select id="uPer"><option value="">– Person wählen –</option>${freeP.map(p=>`<option value="${esc(p.id)}" ${pre&&pre.email&&p.email.toLowerCase()===pre.email.toLowerCase()?'selected':''}>${esc(p.name)}${p.firma?' – '+esc(p.firma):''}</option>`).join('')}</select><p class="hint" style="margin:4px 2px 0">Nutzer werden als Person mit E-Mail in den Stammdaten angelegt. ${freeP.length?'':'Es gibt keine Person mit E-Mail ohne Zugang – lege sie zuerst unter Stammdaten → Personen an.'}</p></div>`
+     :linked?`<p class="hint">Person in den Stammdaten: <b>${esc(linked.name)}</b>${linked.firma?' – '+esc(linked.firma):''}</p>`:`<div class="note">Zu diesem Nutzer gibt es keine Person in den Stammdaten. <button class="btn" id="uMkP">Als Person anlegen</button></div>`}
   <div class="two"><div class="f"><label for="uN">Name</label><input id="uN" value="${esc(u.name)}" placeholder="z. B. Müller – Malerbetrieb"></div><div class="f"><label for="uE">E-Mail *</label><input id="uE" type="email" value="${esc(u.email)}" autocomplete="off"></div></div>
   <div class="f"><label>Bild (Avatar)</label><div class="loc" style="gap:12px"><span id="uAvP">${u.avatar?`<img class="av" src="${esc(avUrl(u))}" alt="" style="width:56px;height:56px;margin:0">`:'<span class="avph">–</span>'}</span>
    <label class="btn" style="cursor:pointer">Bild wählen<input type="file" id="uAvF" accept="image/*" hidden></label><button type="button" class="btn" id="uAvX" ${u.avatar?'':'hidden'}>Entfernen</button></div>
@@ -1238,6 +1363,8 @@ async function userForm(u){
   ${n?'<p class="hint" id="uPh">Ohne Einladung: Passwort dem Nutzer getrennt vom Link mitteilen (z. B. per SMS).</p>':'<button class="btn" id="uSend">Einladung / Passwort-Link erneut senden</button>'}
   </div><div class="foot">${n||self?'<span></span>':'<button class="btn red" id="ufDel">Nutzer löschen</button>'}<button class="btn y" id="ufOk">${n?'Anlegen':'Speichern'}</button></div>`);
   S.sheetClose=closeSheet;$('#ufX').onclick=openUsers;
+  if($('#uPer')){const fillP=()=>{const p=freeP.find(y=>y.id===$('#uPer').value);if(!p)return;$('#uN').value=p.name;$('#uE').value=p.email;if(p.funktion&&FUNK.includes(p.funktion)){$('#uR').value=f2role(p.funktion);lastF=p.funktion}if(p.firma)setSel($('#uF'),p.firma);vis()};$('#uPer').onchange=fillP;if($('#uPer').value)setTimeout(fillP,0)}
+  if($('#uMkP'))$('#uMkP').onclick=async()=>{try{await S.colS.doc().set({typ:'person',name:u.name||u.email,email:u.email,firma:u.firma||'',funktion:u.funktion||'',created:Date.now()});toast('Person angelegt');userForm(u)}catch(e){toast(errMsg(e))}};
   const cur={};[...S.projects].forEach(p=>cur[p.id]=lvOf({...u,role:u.role==='admin'?'mitarbeiter':u.role,projects:u.projects==='*'?'':u.projects},p.id));
   const drawPl=()=>{const r=$('#uR').value,fk=$('#uFk')?$('#uFk').value:'';$('#uPl').innerHTML=[...S.projects].sort((a,b)=>deCmp(pTitle(a),pTitle(b))).map(p=>`<div class="rr"><span><b>${esc(pTitle(p))}</b>${pSub(p)?`<small>${esc(pSub(p))}</small>`:''}</span><select data-pid="${esc(p.id)}" class="lv-${cur[p.id]||'no'}" aria-label="Recht für ${esc(pTitle(p))}">${lvOpts(r,cur[p.id],fk)}</select></div>`).join('')||'<p class="hint">Noch keine Projekte.</p>';
     $('#uPl').querySelectorAll('[data-pid]').forEach(x=>x.onchange=()=>{cur[x.dataset.pid]=x.value;x.className='lv-'+(x.value||'no')})};
@@ -1256,10 +1383,12 @@ async function userForm(u){
   $('#uAvF').onchange=async()=>{const f=$('#uAvF').files[0];if(!f)return;try{avNew=await avSquare(f);avDel=false;$('#uAvP').innerHTML=`<img class="av" src="${URL.createObjectURL(avNew)}" alt="" style="width:56px;height:56px;margin:0">`;$('#uAvX').hidden=false}catch(e){toast('Bild konnte nicht gelesen werden')}};
   $('#uAvX').onclick=()=>{avNew=null;avDel=true;$('#uAvP').innerHTML='<span class="avph">–</span>';$('#uAvX').hidden=true};
   $('#ufOk').onclick=async()=>{
+    if(n&&!$('#uPer').value){toast('Bitte die Person aus den Stammdaten wählen');return}
     const inv=n&&$('#uInv')&&$('#uInv').checked;
     const role=$('#uR').value,email=$('#uE').value.trim(),pw=inv?genPw()+genPw():$('#uP').value,firma=$('#uF').value.trim();
     if(!/^\S+@\S+\.\S+$/.test(email)){toast('Bitte eine gültige E-Mail eingeben');return}
     const funktion=funkNow();if(!funktion){toast('Bitte eine Funktion wählen');return}
+
     if(role==='nachunternehmer'&&!firma&&!$('#uN').value.trim()){toast('Ohne Firma braucht der Nachunternehmer einen Namen (wie in den Stammdaten), sonst sieht er nichts');return}
     if((n||pw)&&pw.length<8){toast('Passwort: mindestens 8 Zeichen');return}
     const ids=lv=>Object.keys(cur).filter(k=>role==='nachunternehmer'?!!cur[k]:cur[k]===lv).join(',');
@@ -1306,23 +1435,28 @@ function openStamm(tab){if(tab)S.stTab=tab;S.stTab=S.stTab||'firma';S.stQ=S.stQ|
   <div id="sB"></div></div>`);
   S.sheetClose=closeSheet;$('#stX').onclick=closeSheet;$('#stNew').onclick=()=>stammForm(null,S.stTab);
   $('#stQ').oninput=e=>{S.stQ=e.target.value;renderStamm()};renderStamm()}
-const stHay=x=>[x.name,x.kategorie,x.typ==='gewerk'?'gewerk':'',x.gewerk,x.ansprechpartner,x.funktion,x.firma,x.adresse,x.email,x.telefon,x.notiz].join(' ').toLowerCase();
+const stHay=x=>[x.name,x.titel,x.typ==='unterlage'?UGL[x.gruppe]:'',x.kategorie,x.typ==='gewerk'?'gewerk':'',x.gewerk,x.ansprechpartner,x.funktion,x.firma,x.adresse,x.email,x.telefon,x.notiz].join(' ').toLowerCase();
 function renderStamm(){const box=$('#sB');if(!box)return;
   const words=(S.stQ||'').toLowerCase().split(/\s+/).filter(Boolean),hit=x=>words.every(w=>stHay(x).includes(w));
-  const all={firma:firmen(),person:personen(),gewerk:[...gewerkeStamm(),...stdOnly().map(g=>({id:'',typ:'gewerk',name:g,std:true}))]},tab=S.stTab;
-  const LBL={firma:['Firmen','+ Firma','Firmen'],person:['Personen','+ Person','Personen'],gewerk:['Gewerke','+ Gewerk','Gewerke']};
+  const all={firma:firmen(),person:personen(),gewerk:[...gewerkeStamm(),...stdOnly().map(g=>({id:'',typ:'gewerk',name:g,std:true}))],unterlage:dokStamm()},tab=S.stTab;
+  const LBL={firma:['Firmen','+ Firma','Firmen'],person:['Personen','+ Person','Personen'],gewerk:['Gewerke','+ Gewerk','Gewerke'],unterlage:['Dokumente','+ Dokument','Dokumente']};
   $('#stTabs').innerHTML=Object.keys(LBL).map(k=>{const n=all[k].filter(hit).length,t=all[k].length;return `<button role="tab" data-st="${k}" class="${tab===k?'on':''}">${LBL[k][0]} <span>${words.length?n+'/'+t:t}</span></button>`}).join('');
   $('#stTabs').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{S.stTab=b.dataset.st;renderStamm()});
   $('#stNew').textContent=LBL[tab][1];
   const L=all[tab].filter(hit);$('#stC').textContent=words.length?`${L.length} Treffer`:`${L.length} ${LBL[tab][2]}`;
   const nF=g=>firmen().filter(f=>f.gewerk===g).length;
-  box.innerHTML=L.map(x=>tab==='firma'
-    ?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.kategorie?`<span class="pill">${esc(x.kategorie.split(' /')[0])}</span>`:''}${x.gewerk?`<span class="pill">${esc(x.gewerk)}</span>`:''}<small>${esc([x.ansprechpartner,x.adresse].filter(Boolean).join(' · '))}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
+  const nP=f=>personen().filter(p=>p.firma===f).length;
+  box.innerHTML=L.map(x=>tab==='unterlage'
+    ?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.titel||x.name)}</b><span class="pill">${esc(UGL[x.gruppe]||x.gruppe||'')}</span>${x.sicher?'<span class="pill warn">sicherheitsrelevant</span>':''}</span><span>›</span></button>`
+    :tab==='firma'
+    ?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.kategorie?`<span class="pill">${esc(x.kategorie.split(' /')[0])}</span>`:''}${x.gewerk?`<span class="pill">${esc(x.gewerk)}</span>`:''}<small>${esc(x.adresse||'')}</small><small>${nP(x.name)?nP(x.name)+(nP(x.name)===1?' Person':' Personen'):'noch keine Person'}</small></span><span>›</span></button>`
     :tab==='person'?`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b>${x.funktion?`<span class="pill">${esc(x.funktion)}</span>`:''}<small>${esc(x.firma||'')}</small><small>${esc([x.telefon,x.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`
     :x.std?`<div class="dr" style="cursor:default"><span><b>${esc(x.name)}</b><span class="pill">Standard</span><small>${nF(x.name)?nF(x.name)+(nF(x.name)===1?' Firma':' Firmen'):'noch keine Firma'}</small></span><span></span></div>`:`<button class="dr" data-s="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="pill">eigenes</span><small>${nF(x.name)?nF(x.name)+(nF(x.name)===1?' Firma':' Firmen'):'noch keine Firma'}${x.notiz?' · '+esc(x.notiz):''}</small></span><span>›</span></button>`).join('')
+    ||(tab==='unterlage'&&!words.length?`<div class="empty"><h2>Noch keine eigene Dokumentenliste</h2><p>Bis dahin gilt die eingebaute Standardliste mit ${UNT_STD.length} Positionen. Übernimm sie, um Dokumente zu ergänzen, umzubenennen oder zu löschen. Bestehende Projekte bleiben unverändert – neue Positionen holst du dort mit „Standard abgleichen“.</p><button class="btn y" id="sdSeed">Standardliste übernehmen</button></div>`:'')
     ||(tab==='gewerk'&&!all.gewerk.length?`<div class="empty"><h2>Noch keine eigene Gewerkeliste</h2><p>Bis dahin gilt die Standardliste mit ${GEW.length} Gewerken (${esc([...GEW].sort(deCmp).slice(0,6).join(', '))} …). Übernimm sie, um Gewerke zu ergänzen, umzubenennen oder zu löschen.</p><button class="btn y" id="gwSeed">Standardliste übernehmen</button></div>`
      :`<p class="hint">${words.length?'Keine Treffer für diese Suche.':tab==='firma'?'Noch keine Firmen angelegt. Firmen erscheinen als Auswahl bei Projekten (Auftraggeber, GU), Mängeln („Verantwortliche Firma“) und Nachunternehmern.':'Noch keine Personen angelegt. Personen erscheinen als Auswahl bei der Bauleitung im Projekt.'}</p>`);
   box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const x=S.stamm.find(y=>y.id===b.dataset.s);if(x)stammForm(x,x.typ)});
+  if($('#sdSeed'))$('#sdSeed').onclick=async()=>{$('#sdSeed').disabled=true;try{const t=Date.now();let i=0;for(const [g,titel,si] of UNT_STD){await S.colS.doc().set({typ:'unterlage',name:titel,titel,gruppe:g,sicher:!!si,nr:++i,created:t+i})}toast(`${i} Dokumente übernommen`)}catch(e){toast(errMsg(e))}};
   if($('#gwSeed'))$('#gwSeed').onclick=async()=>{$('#gwSeed').disabled=true;try{const t=Date.now();const have=new Set(gewerkeStamm().map(x=>x.name.toLowerCase()));let i=0;for(const g of [...GEW].sort(deCmp)){if(have.has(g.toLowerCase()))continue;await S.colS.doc().set({typ:'gewerk',name:g,created:t+i++})}toast(`${i} Gewerke übernommen`)}catch(e){toast(errMsg(e))}}}
 function gewerkForm(x,n){
   openSheet(`<div class="sh"><h2>${n?'Neues Gewerk':esc(x.name)}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
@@ -1340,24 +1474,46 @@ const KAT=['Bauherr / Auftraggeber','Generalunternehmer / GÜ','Nachunternehmer 
 const firmenKat=k=>{const all=firmen(),m=all.filter(f=>f.kategorie===k);return {list:m.length?m:all,fallback:!m.length}};
 const FUNK_ROLE={mitarbeiter:['Projektleitung','Beobachter'],nachunternehmer:['Bauleitung','Architekt','Fachplaner','Sachverständiger','Objektverwaltung','Ansprechpartner Firma'],admin:['Admin']};
 const FUNK=[...FUNK_ROLE.mitarbeiter,...FUNK_ROLE.nachunternehmer,...FUNK_ROLE.admin];
-function stammForm(x,typ){const n=!x;x=x||{typ,name:''};const fi=typ==='firma',ge=typ==='gewerk';
-  if(ge)return gewerkForm(x,n);
+function dokForm(x,n){
+  openSheet(`<div class="sh"><h2>${n?'Neues Dokument':'Dokument bearbeiten'}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
+  <div class="f"><label for="sdG">Gruppe</label><select id="sdG">${UGR.map(([k,l])=>`<option value="${k}" ${(x.gruppe||'D')===k?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="f"><label for="sdT">Dokument *</label><input id="sdT" value="${esc(x.titel||x.name||'')}" placeholder="z. B. Aufzug: ZÜS-Prüfbescheinigung"></div>
+  <label class="ck"><input type="checkbox" id="sdS" ${x.sicher?'checked':''}> sicherheitsrelevant</label>
+  <p class="hint">Änderungen gelten für neue Projekte. Bestehende Projekte bleiben unverändert; fehlende Positionen holst du dort mit „Standard abgleichen“.</p>
+  </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="sfDel">Löschen</button>'}<button class="btn y" id="sfOk">${n?'Anlegen':'Speichern'}</button></div>`);
+  S.sheetClose=closeSheet;$('#sfX').onclick=()=>openStamm('unterlage');
+  $('#sfOk').onclick=async()=>{const t=$('#sdT').value.trim();if(!t){toast('Bitte das Dokument benennen');return}
+    if(dokStamm().some(y=>y.id!==x.id&&String(y.titel||y.name).toLowerCase()===t.toLowerCase())){toast('Dieses Dokument gibt es schon');return}
+    const v={typ:'unterlage',name:t,titel:t,gruppe:$('#sdG').value,sicher:$('#sdS').checked};$('#sfOk').disabled=true;
+    try{if(n)await S.colS.doc().set({...v,nr:dokStamm().filter(y=>y.gruppe===v.gruppe).reduce((m,y)=>Math.max(m,y.nr||0),0)+1,created:Date.now()});else await S.colS.doc(x.id).update(v);toast('Gespeichert');openStamm('unterlage')}catch(e){toast(errMsg(e));$('#sfOk').disabled=false}};
+  if($('#sfDel'))$('#sfDel').onclick=async()=>{if(!await ask(`„${x.titel||x.name}“ aus der Standardliste löschen? Bestehende Projekte bleiben unverändert.`,'Löschen',true))return;try{await S.colS.doc(x.id).delete();toast('Gelöscht');openStamm('unterlage')}catch(e){toast(errMsg(e))}}}
+const f2role=f=>f==='Admin'?'admin':f==='Projektleitung'||f==='Beobachter'?'mitarbeiter':'nachunternehmer';
+function stammForm(x,typ,pre){const n=!x;x=x||{typ,name:'',...(pre||{})};const fi=typ==='firma',ge=typ==='gewerk';
+  if(ge)return gewerkForm(x,n);if(typ==='unterlage')return dokForm(x,n);
   openSheet(`<div class="sh"><h2>${n?(fi?'Neue Firma':'Neue Person'):esc(x.name)}</h2><button class="btn" id="sfX">Zurück</button></div><div class="sb">
   <div class="f"><label for="sfN">${fi?'Firmenname *':'Name *'}</label><input id="sfN" value="${esc(x.name)}" placeholder="${fi?'z. B. Malerbetrieb Müller GmbH':'z. B. Max Mustermann'}"></div>
   ${fi?`<div class="f"><label for="sfK">Kategorie</label><select id="sfK"><option value="">– bitte wählen –</option>${KAT.map(k=>`<option ${x.kategorie===k?'selected':''}>${k}</option>`).join('')}</select></div>`:''}
-  ${fi?`<div class="two"><div class="f"><label for="sfG">Gewerk</label>${selHtml('sfG',x.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– kein Gewerk –'})}</div><div class="f"><label for="sfA">Ansprechpartner</label>${selHtml('sfA',x.ansprechpartner,personen().sort((a,b)=>((b.firma&&b.firma===x.name)-(a.firma&&a.firma===x.name))||deCmp(a.name,b.name)).map(pOpt),{ph:'– keine Person –'})}</div></div>`
+  ${fi?`<div class="f"><label for="sfG">Gewerk</label>${selHtml('sfG',x.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– kein Gewerk –'})}</div>`
      :`<div class="two"><div class="f"><label for="sfR">Funktion</label><select id="sfR"><option value="">– keine Funktion –</option>${[...FUNK,...(x.funktion&&!FUNK.includes(x.funktion)?[x.funktion]:[])].map(g=>`<option ${x.funktion===g?'selected':''}>${esc(g)}</option>`).join('')}</select></div><div class="f"><label for="sfFi">Firma</label><input id="sfFi" list="sfFl" value="${esc(x.firma)}"><datalist id="sfFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist></div></div>`}
-  <div class="two"><div class="f"><label for="sfE">E-Mail</label><input id="sfE" type="email" value="${esc(x.email)}"></div><div class="f"><label for="sfT">Telefon</label><input id="sfT" type="tel" value="${esc(x.telefon)}"></div></div>
+  ${fi?'':`<div class="two"><div class="f"><label for="sfE">E-Mail</label><input id="sfE" type="email" value="${esc(x.email)}"></div><div class="f"><label for="sfT">Telefon</label><input id="sfT" type="tel" value="${esc(x.telefon)}"></div></div>`}
   ${fi?`<div class="f"><label for="sfAd">Anschrift</label><input id="sfAd" value="${esc(x.adresse)}" placeholder="Straße, PLZ Ort"></div>`:''}
   <div class="f"><label for="sfNo">Notiz</label><textarea id="sfNo" style="min-height:64px" placeholder="z. B. Schwerpunkte, Erreichbarkeit">${esc(x.notiz)}</textarea></div>
+  ${fi&&!n?`<div class="box" style="margin:10px 0"><div class="loc"><h3 style="flex:1;margin:0">Personen dieser Firma</h3><button class="btn" id="sfPN">+ Person</button></div>${personen().filter(p=>p.firma===x.name).sort((a,b)=>deCmp(a.name,b.name)).map(p=>`<button class="dr" data-pp="${esc(p.id)}"><span><b>${esc(p.name)}</b>${p.funktion?`<span class="pill">${esc(p.funktion)}</span>`:''}<small>${esc([p.telefon,p.email].filter(Boolean).join(' · ')||'keine Kontaktdaten')}</small></span><span>›</span></button>`).join('')||'<p class="hint">Noch keine Person mit dieser Firma verknüpft.</p>'}</div>`:''}
+  ${!fi&&!n&&isAdmin()&&x.email?'<div id="sfInv"></div>':''}
   ${fi&&!n?'<p class="hint">Hinweis: Wird der Firmenname geändert, bleiben bestehende Mängel und Nachunternehmer-Zugänge beim alten Namen. Ändere ihn daher nur bei Tippfehlern ohne bisherige Zuordnung.</p>':''}
   </div><div class="foot">${n?'<span></span>':'<button class="btn red" id="sfDel">Löschen</button>'}<button class="btn y" id="sfOk">${n?'Anlegen':'Speichern'}</button></div>`);
-  S.sheetClose=closeSheet;$('#sfX').onclick=()=>openStamm();selWire('sfA');
-  $('#sfOk').onclick=async()=>{const v={typ,name:$('#sfN').value.trim(),email:$('#sfE').value.trim(),telefon:$('#sfT').value.trim(),notiz:$('#sfNo').value.trim()};if(fi)v.adresse=$('#sfAd').value.trim();
-    if(fi){v.gewerk=$('#sfG').value.trim();v.ansprechpartner=selVal('sfA');v.kategorie=$('#sfK').value}else{v.funktion=$('#sfR').value.trim();v.firma=$('#sfFi').value.trim()}
+  S.sheetClose=closeSheet;$('#sfX').onclick=()=>pre&&pre.back?pre.back():openStamm();
+  if($('#sfPN'))$('#sfPN').onclick=()=>stammForm(null,'person',{firma:x.name,back:()=>stammForm(S.stamm.find(y=>y.id===x.id)||x,'firma')});
+  document.querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>{const p=S.stamm.find(y=>y.id===b.dataset.pp);if(p)stammForm(p,'person',{back:()=>stammForm(S.stamm.find(y=>y.id===x.id)||x,'firma')})});
+  if($('#sfInv'))window.__pb.collection('users').getFullList({fields:'id,email'}).then(U=>{const el=$('#sfInv');if(!el)return;if(U.some(u=>(u.email||'').toLowerCase()===x.email.toLowerCase())){el.innerHTML='<p class="hint">✓ Hat einen Zugang zur App.</p>';return}
+    el.innerHTML='<div class="loc" style="margin:8px 0"><span class="hint" style="flex:1">Noch kein Zugang zur App.</span><button class="btn" id="sfInvB">Zur Mitarbeit einladen</button></div>';$('#sfInvB').onclick=()=>userForm(null,x)}).catch(()=>{});
+  $('#sfOk').onclick=async()=>{const v={typ,name:$('#sfN').value.trim(),notiz:$('#sfNo').value.trim()};if(fi)v.adresse=$('#sfAd').value.trim();else{v.email=$('#sfE').value.trim();v.telefon=$('#sfT').value.trim()}
+    if(fi){v.gewerk=$('#sfG').value.trim();v.kategorie=$('#sfK').value}else{v.funktion=$('#sfR').value.trim();v.firma=$('#sfFi').value.trim()}
     if(!v.name){toast('Bitte einen Namen eingeben');return}
     if(S.stamm.some(y=>y.typ===typ&&y.id!==x.id&&y.name.toLowerCase()===v.name.toLowerCase())){toast(`„${v.name}“ gibt es schon`);return}
-    $('#sfOk').disabled=true;try{if(n)await S.colS.doc().set({...v,created:Date.now()});else await S.colS.doc(x.id).update(v);toast('Gespeichert');openStamm(typ)}catch(e){toast(errMsg(e));$('#sfOk').disabled=false}};
+    $('#sfOk').disabled=true;try{if(n)await S.colS.doc().set({...v,created:Date.now()});else await S.colS.doc(x.id).update(v);toast('Gespeichert');
+      if(n&&!fi&&isAdmin()&&v.email&&await ask(`${v.name} zur Mitarbeit in der App einladen?`,'Einladen')){userForm(null,v);return}
+      pre&&pre.back?pre.back():openStamm(typ)}catch(e){toast(errMsg(e));$('#sfOk').disabled=false}};
   if($('#sfDel'))$('#sfDel').onclick=async()=>{if(!await ask(`„${x.name}“ aus den Stammdaten löschen? Bestehende Projekte und Mängel behalten den Namen.`,'Löschen',true))return;try{await S.colS.doc(x.id).delete();toast('Gelöscht');openStamm(typ)}catch(e){toast(errMsg(e))}};
 }
 

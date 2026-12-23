@@ -15,6 +15,7 @@ onRecordCreateRequest((e) => {
   }
   if (role === "admin") return e.next();
   if (role !== "mitarbeiter") throw new ForbiddenError("Keine Berechtigung zum Anlegen.");
+  if (e.auth.getString("funktion") === "Beobachter") throw new ForbiddenError("Beobachter haben nur Lesezugriff.");
   if (k === "template" || k === "stamm") return e.next();
   if ((k === "plan" || k === "defect" || k === "unterlage" || k === "protokoll" || k === "mail") && L.inProject(e.auth, e.record.getString("project"))) return e.next();
   throw new ForbiddenError("Projekte legt nur der Administrator an.");
@@ -28,6 +29,7 @@ onRecordUpdateRequest((e) => {
   const role = L.role(e), k = e.record.getString("kind");
   if (role === "admin") return e.next();
   if (role === "mitarbeiter") {
+    if (e.auth.getString("funktion") === "Beobachter") throw new ForbiddenError("Beobachter haben nur Lesezugriff.");
     if (k === "project") {
       const a = L.data(old), b = L.data(e.record);
       for (const key of ["name", "adresse", "ag", "an", "bl", "nr", "created", "vergabe", "firmen"]) {
@@ -70,6 +72,7 @@ onRecordDeleteRequest((e) => {
   const L = require(`${__hooks}/rights_lib.js`);
   const role = L.role(e), k = e.record.getString("kind");
   if (role === "admin") return e.next();
+  if (role === "mitarbeiter" && e.auth.getString("funktion") === "Beobachter") throw new ForbiddenError("Beobachter haben nur Lesezugriff.");
   if (role === "mitarbeiter" && (k === "template" || k === "stamm" || ((k === "plan" || k === "defect" || k === "unterlage" || k === "protokoll" || k === "mail") && L.inProject(e.auth, e.record.getString("project"))))) return e.next();
   throw new ForbiddenError("Keine Berechtigung zum Löschen.");
 }, "docs");

@@ -32,7 +32,15 @@ Zweiter Container `bauabnahme-test` mit eigener Adresse und eigenen Daten. Er fo
 bash <(curl -fsSL https://raw.githubusercontent.com/ralfseger/bauabnahme/test/deploy/proxmox-setup.sh) test
 ```
 
-Ablauf: Änderungen zuerst nach `test`, dort ausprobieren, dann per Pull Request nach `main`. Den Branch `test` dabei nicht löschen. Im Testsystem nur erfundene Daten verwenden und keinen Mailversand einrichten.
+Ablauf: Änderungen zuerst nach `test`, dort ausprobieren, dann per Pull Request nach `main`. Den Branch `test` dabei nicht löschen. Im Testsystem keinen Mailversand einrichten.
+
+Daten vom Echtsystem ins Testsystem kopieren (ersetzt den Inhalt des Testsystems, schaltet dort den Mailversand ab):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/ralfseger/bauabnahme/test/deploy/echt-nach-test.sh)
+```
+
+Nie in Gegenrichtung kopieren. Die Kopie enthält echte Kontaktdaten und Zugänge, also genauso schützen wie das Echtsystem.
 
 ## Nutzer und Rollen
 

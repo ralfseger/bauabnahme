@@ -105,6 +105,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .selbtn{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px;text-align:left;color:inherit}
 .fchips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px}.fchips .chip{min-height:36px;padding:0 12px;font-size:14px}.fchips .chip.s-off{opacity:.55;text-decoration:line-through}
 .avph{display:inline-flex;width:56px;height:56px;border-radius:50%;background:var(--line);align-items:center;justify-content:center;color:var(--muted,#888)}
+.ot{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}.ot th{font-weight:600;text-align:right;padding:6px;border-bottom:2px solid var(--line);vertical-align:bottom}.ot th:first-child,.ot td:first-child{text-align:left}.ot td{text-align:right;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.ot tr.sum td{font-weight:700;border-top:2px solid var(--line)}.ot td.warn{color:#c62828;font-weight:600}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px}
 .filters input,.filters select,.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
 .rows{display:flex;flex-direction:column;gap:8px}
@@ -426,11 +427,64 @@ function renderProject(){
   setHeader(pTitle(p),[pSub(p),p.nr].filter(Boolean).join(' · '),true,isAdmin()?'<button class="btn ghost" id="editProj">Projekt</button>':'');
   if($('#editProj'))$('#editProj').onclick=()=>projForm(proj());
   if(isNU()&&S.tab==='report')S.tab='plans';
-  app.innerHTML=`<nav class="tabs" role="tablist">${[['plans','Pläne'],['list','Mängel <span id="tabN">'+S.defects.length+'</span>'],['unt','Unterlagen'],['report',isNU()?'Protokolle':'Protokoll']].map(([k,l])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav><section id="tb"></section>`;
+  app.innerHTML=`<nav class="tabs" role="tablist">${[['plans','Pläne'],['list','Mängel <span id="tabN">'+S.defects.length+'</span>'],['unt','Unterlagen'],['report',isNU()?'Protokolle':'Protokoll'],...(isNU()?[]:[['obj','Objektdaten']])].map(([k,l])=>`<button role="tab" data-tab="${k}" class="${S.tab===k?'on':''}">${l}</button>`).join('')}</nav><section id="tb"></section>`;
   app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;S.placing=null;app.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));renderTab()});
   renderTab();
 }
-function renderTab(){const tb=$('#tb');if(!tb)return;({plans:renderPlans,list:renderList,unt:renderUnt,report:isNU()?renderNuProt:renderReport})[S.tab](tb)}
+function renderTab(){const tb=$('#tb');if(!tb)return;if(S.tab==='obj'&&isNU())S.tab='plans';({plans:renderPlans,list:renderList,unt:renderUnt,report:isNU()?renderNuProt:renderReport,obj:renderObj})[S.tab](tb)}
+/* ---------- Objektdaten: Flächenaufmaß je Mieteinheit (Raumliste, Wohnfläche nach WoFlV) ---------- */
+const OART=[['Wohnraum',1],['Balkon/Terrasse',0.5],['Abstellraum (Nutzfläche)',0],['Allgemeinfläche',0]];
+const oFak=a=>{const x=OART.find(y=>y[0]===a);return x?x[1]:1};
+const m2=n=>((Math.round((Number(n)||0)*100)/100)||0).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const objOf=()=>{const o=proj().objekt||{};return {raeume:o.raeume||[],plan:o.plan||{},notiz:o.notiz||''}};
+const oWF=r=>r.a==='Abstellraum (Nutzfläche)'||r.a==='Allgemeinfläche'?0:(Number(r.f)||0)*(r.k==null?oFak(r.a):Number(r.k));
+const oNF=r=>r.a==='Abstellraum (Nutzfläche)'||r.a==='Allgemeinfläche'?(Number(r.f)||0):0;
+const oUnits=o=>{const m={};o.raeume.filter(r=>r.a!=='Allgemeinfläche').forEach(r=>{const u=m[r.e]=m[r.e]||{e:r.e,g:new Set(),wf:0,bt:0,nf:0};if(r.a!=='Abstellraum (Nutzfläche)')u.g.add(r.g);if(r.a==='Wohnraum')u.wf+=oWF(r);if(r.a==='Balkon/Terrasse')u.bt+=oWF(r);u.nf+=oNF(r)});
+  return Object.values(m).sort((a,b)=>deCmp(a.e,b.e))};
+let objChain=Promise.resolve();
+function objSave(o){const p=proj();p.objekt=o;objChain=objChain.then(()=>pRef().update({objekt:o})).catch(e=>toast(errMsg(e)));renderTab();return objChain}
+function renderObj(tb){tb=tb||$('#tb');if(!tb)return;const o=objOf(),ro=roGuardQuiet();const U=oUnits(o);
+  const allg=o.raeume.filter(r=>r.a==='Allgemeinfläche');const sA=allg.reduce((a,r)=>a+(Number(r.f)||0),0);
+  const T={wf:0,bt:0,nf:0,pl:0,hasPl:false};U.forEach(u=>{T.wf+=u.wf;T.bt+=u.bt;T.nf+=u.nf;const pl=o.plan[u.e];if(pl!=null&&pl!==''){T.pl+=Number(pl);T.hasPl=true}});
+  const by={};o.raeume.forEach((r,i)=>{(by[r.e]=by[r.e]||[]).push({...r,i})});
+  tb.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Flächen je Mieteinheit</h3>${o.raeume.length?'<button class="btn" id="oCsv">⬇ CSV</button>':''}</div>
+   ${U.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Wohnfläche ohne Balkon</th><th>Balkon/ Terrasse ½</th><th>Wohnfläche gesamt</th><th>Nutzfläche</th><th>lt. Plan</th><th>Abw.</th></tr></thead><tbody>
+   ${U.map(u=>{const pl=o.plan[u.e],has=pl!=null&&pl!=='',d=has?u.wf+u.bt-Number(pl):0;return `<tr><td><b>${esc(u.e)}</b><br><small class="hint">${esc([...u.g].filter(Boolean).join(', '))}</small></td><td>${m2(u.wf)}</td><td>${m2(u.bt)}</td><td><b>${m2(u.wf+u.bt)}</b></td><td>${m2(u.nf)}</td><td>${ro?(has?m2(pl):'–'):`<button class="mini" data-opl="${esc(u.e)}">${has?m2(pl):'eintragen'}</button>`}</td><td class="${has&&Math.abs(d)>=0.05?'warn':''}">${has?m2(d):''}</td></tr>`}).join('')}
+   <tr class="sum"><td>Summe</td><td>${m2(T.wf)}</td><td>${m2(T.bt)}</td><td>${m2(T.wf+T.bt)}</td><td>${m2(T.nf)}</td><td>${T.hasPl?m2(T.pl):''}</td><td>${T.hasPl?m2(T.wf+T.bt-T.pl):''}</td></tr></tbody></table></div>
+   <p style="margin:10px 2px 0"><b>Allgemeinflächen: ${m2(sA)} m²</b> <span class="hint">(${allg.length} Räume)</span></p>
+   <p class="hint" style="margin:6px 2px 0">Wohnfläche nach Wohnflächenverordnung: Balkone und Terrassen zur Hälfte. Nutzfläche = Abstellräume außerhalb der Wohnung.</p>`
+   :`<p class="hint">Noch keine Flächen erfasst. Lege Räume mit Einheit, Art und Fläche an – die Übersicht je Mieteinheit rechnet sich daraus.</p>`}</div>
+   <div class="box"><h3>Hinweise</h3>${ro?`<p style="white-space:pre-wrap">${esc(o.notiz)||'<span class="hint">–</span>'}</p>`:`<textarea id="oNz" rows="4" placeholder="z. B. Grundlage, Annahmen, offene Punkte">${esc(o.notiz)}</textarea>`}</div>
+   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Räume</h3>${ro?'':'<button class="btn y" id="oAdd">+ Raum</button>'}</div>
+   ${Object.keys(by).sort((a,b)=>(a==='Allgemein')-(b==='Allgemein')||deCmp(a,b)).map(e=>`<h4 style="margin:12px 0 4px">${esc(e)}</h4>`+by[e].map(r=>`<button class="dr" data-or="${r.i}" ${ro?'disabled':''}><span><b>${esc(r.r||'Raum')}</b> <small class="hint">${esc([r.g,r.a].filter(Boolean).join(' · '))}${r.h?' · '+esc(r.h):''}</small></span><span>${m2(r.f)} m²${r.a==='Balkon/Terrasse'?' <small class="hint">(½)</small>':''}</span></button>`).join('')).join('')||'<p class="hint">Keine Räume.</p>'}</div>`;
+  if($('#oCsv'))$('#oCsv').onclick=()=>objCsv(o);
+  if(ro)return;
+  let t;$('#oNz').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{const n=objOf();n.notiz=e.target.value;proj().objekt=n;objChain=objChain.then(()=>pRef().update({objekt:n})).catch(x=>toast(errMsg(x)))},800)};
+  $('#oAdd').onclick=()=>objRoom(null);
+  tb.querySelectorAll('[data-or]').forEach(b=>b.onclick=()=>objRoom(Number(b.dataset.or)));
+  tb.querySelectorAll('[data-opl]').forEach(b=>b.onclick=async()=>{const e=b.dataset.opl,n=objOf();const v=await askText(`Wohnfläche lt. Plan für ${e} (m²)`,n.plan[e]!=null?String(n.plan[e]).replace('.',','):'');if(v==null)return;
+    const x=String(v).trim().replace(/\./g,'').replace(',','.');if(x===''){delete n.plan[e]}else if(isNaN(Number(x))){toast('Bitte eine Zahl eingeben');return}else n.plan[e]=Number(x);objSave(n)})}
+function objRoom(i){const o=objOf();const r=i==null?{e:(o.raeume[o.raeume.length-1]||{}).e||'WE 1',g:(o.raeume[o.raeume.length-1]||{}).g||'EG',r:'',a:'Wohnraum',f:'',k:null,h:''}:{...o.raeume[i]};
+  const E=[...new Set(o.raeume.map(x=>x.e).filter(Boolean))];
+  const b=dlg(`<p><b>${i==null?'Neuer Raum':'Raum bearbeiten'}</b></p>
+   <div class="two"><div class="f"><label for="orE">Einheit</label><input id="orE" list="orEl" value="${esc(r.e)}"><datalist id="orEl">${[...E,'Allgemein'].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div class="f"><label for="orG">Geschoss</label><input id="orG" value="${esc(r.g||'')}"></div></div>
+   <div class="f"><label for="orR">Raum</label><input id="orR" value="${esc(r.r||'')}" placeholder="z. B. Wohnen/Essen"></div>
+   <div class="two"><div class="f"><label for="orA">Art</label><select id="orA">${OART.map(([a])=>`<option ${r.a===a?'selected':''}>${a}</option>`).join('')}</select></div><div class="f"><label for="orF">Fläche (m²)</label><input id="orF" inputmode="decimal" value="${r.f===''||r.f==null?'':String(r.f).replace('.',',')}"></div></div>
+   <div class="f"><label for="orH">Hinweis</label><input id="orH" value="${esc(r.h||'')}"></div>
+   <div class="acts">${i==null?'':'<button class="btn red" data-a="d">Löschen</button>'}<button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Speichern</button></div>`);
+  $('#orA').onchange=()=>{if($('#orA').value==='Allgemeinfläche')$('#orE').value='Allgemein'};
+  b.onclick=async e=>{const x=e.target.closest('[data-a]');if(!x)return;const n=objOf();
+    if(x.dataset.a==='0'){closeDlg();return}
+    if(x.dataset.a==='d'){closeDlg();if(!await ask(`Raum „${r.r||'Raum'}“ (${r.e}) löschen?`,'Löschen',true))return;n.raeume.splice(i,1);objSave(n);return}
+    const f=$('#orF').value.trim().replace(/\./g,'').replace(',','.');if(f!==''&&isNaN(Number(f))){toast('Fläche bitte als Zahl, z. B. 12,45');return}
+    const v={e:$('#orE').value.trim()||'WE',g:$('#orG').value.trim(),r:$('#orR').value.trim(),a:$('#orA').value,f:f===''?null:Number(f),k:null,h:$('#orH').value.trim()};
+    if(i==null)n.raeume.push(v);else n.raeume[i]=v;closeDlg();objSave(n)}}
+function objCsv(o){const q=x=>`"${String(x??'').replace(/"/g,'""')}"`,n=x=>x==null||x===''?'':String(Math.round(Number(x)*100)/100).replace('.',',');
+  const L=[['Einheit','Geschoss','Raum','Art','Fläche m²','Anrechnung','Wohnfläche m²','Nutzfläche m²','Hinweis'].map(q).join(';')];
+  o.raeume.forEach(r=>L.push([q(r.e),q(r.g),q(r.r),q(r.a),n(r.f),q(r.a==='Balkon/Terrasse'?'50%':r.a==='Wohnraum'?'100%':'0%'),n(oWF(r)),n(oNF(r)),q(r.h)].join(';')));
+  L.push('');L.push(['Einheit','Wohnfläche ohne Balkon','Balkon/Terrasse ½','Wohnfläche gesamt','Nutzfläche','lt. Plan'].map(q).join(';'));
+  oUnits(o).forEach(u=>L.push([q(u.e),n(u.wf),n(u.bt),n(u.wf+u.bt),n(u.nf),n(o.plan[u.e])].join(';')));
+  S.downloads.save({filename:fnSafe('Objektdaten '+pTitle(proj()))+'.csv',data:new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'})})}
 function renderNuProt(tb){tb=tb||$('#tb');if(!tb||S.tab!=='report')return;const L=S.prot.filter(x=>x.pdf&&x.status!=='entwurf').sort((x,y)=>(y.nr||0)-(x.nr||0));
   tb.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Protokolle</h3>${L.length?'<button class="btn" id="npDl">⬇ PDFs</button>':''}</div>${L.length?L.map(x=>`<button class="dr" data-np="${esc(x.id)}"><span><b>Nr. ${x.nr||'–'} · ${esc(x.titel||'Protokoll')}</b> ${x.datum?esc(fmtD(x.datum)):''}<br><small class="hint">${esc(x.firma||'')}</small></span>${pstPill(x.status)}</button>`).join(''):'<p class="hint">Noch keine unterschriebenen Protokolle für deine Firma.</p>'}</div>`;
   if($('#npDl'))$('#npDl').onclick=protDownload;

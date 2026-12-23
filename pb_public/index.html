@@ -45,6 +45,7 @@ button{cursor:pointer}
 .brand .app img{display:block;height:40px;width:auto}
 .brand .appn{font:700 17px/1 var(--display);color:var(--asph);letter-spacing:.02em;padding-left:2px}
 .hinweis{display:inline-block;margin-left:8px;padding:3px 8px 2px;border-radius:6px;background:#FFE8D6;color:#8A3A00;font:700 12px/1.1 var(--body);letter-spacing:.06em;text-transform:uppercase;vertical-align:2px}
+.hinweis.echt{background:#D9F2E3;color:#0F5C36}
 .hinweis[hidden]{display:none}
 .brand .parent{display:block;height:40px;width:auto;flex:none}
 @media(max-width:600px){.brand .app img{height:30px}.brand .parent{height:30px}.brand .appn{font-size:15px}}
@@ -238,7 +239,7 @@ label.btn,a.btn{display:inline-flex;align-items:center;justify-self:start;text-d
 <script>
 {
 const $=s=>document.querySelector(s);
-if(window.BA_HINWEIS){const h=document.getElementById('hinw');h.textContent=window.BA_HINWEIS;h.hidden=false;document.title='VBMH-Bauabnahme ('+window.BA_HINWEIS+')'}
+if(window.BA_HINWEIS){const h=document.getElementById('hinw');h.textContent=window.BA_HINWEIS;h.classList.toggle('echt',!!window.BA_ECHT);h.hidden=false;document.title='VBMH-Bauabnahme ('+window.BA_HINWEIS+')'}
 const app=$('#app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const blobUrl=id=>(window.__mockBlob&&window.__mockBlob(id))||('/_blob/'+id);

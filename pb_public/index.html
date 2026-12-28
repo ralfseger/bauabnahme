@@ -134,6 +134,7 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 label.btn,a.btn{display:inline-flex;align-items:center;justify-self:start;text-decoration:none}
 .ot tr.sum td{font-weight:700;border-top:2px solid var(--line)}.ot td.warn{color:#c62828;font-weight:600}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.filters.ort{grid-template-columns:2fr 1fr 1fr 1fr}.row .m b{color:var(--ink);font-weight:600}
 .filters input,.filters select,.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
 .rows{display:flex;flex-direction:column;gap:8px}
 .row{display:grid;grid-template-columns:56px 64px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:0;border-radius:8px;padding:12px;text-align:left;width:100%;box-shadow:var(--shadow)}
@@ -227,7 +228,7 @@ label.btn,a.btn{display:inline-flex;align-items:center;justify-self:start;text-d
 .sw{display:inline-block;font-size:11px;font-weight:700;color:#8A3A00;background:#FFE8D6;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .fl{display:grid;gap:6px}
 @media(max-width:600px){.ur{grid-template-columns:30px minmax(0,1fr)}.ur .tag{grid-column:2;justify-self:start}.ur .nr{font-size:18px}.tabs button{font-size:14px;padding:0 4px;flex:1 1 auto}}
-@media(max-width:600px){.filters{grid-template-columns:1fr 1fr}.filters .q{grid-column:1/-1}.two,.sig{grid-template-columns:1fr}.row{grid-template-columns:40px 56px minmax(0,1fr);}.row .tag{grid-column:3;justify-self:start}.row .th{width:56px}.top b{font-size:18px}.stat b{font-size:22px}}
+@media(max-width:600px){.foot:has(#dNext){flex-wrap:wrap}.foot #dNext{order:-1;flex:1 0 100%}.filters,.filters.ort{grid-template-columns:1fr 1fr}.filters .q,.filters #fei{grid-column:1/-1}.two,.sig{grid-template-columns:1fr}.row{grid-template-columns:40px 56px minmax(0,1fr);}.row .tag{grid-column:3;justify-self:start}.row .th{width:56px}.top b{font-size:18px}.stat b{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -296,7 +297,7 @@ const ERG=[['erteilt','Abnahme erteilt'],['vorbehalt','Abnahme unter Vorbehalt d
 const JSPDF='lib/jspdf.umd.min.js',JSZIP='lib/jszip.min.js';
 const PDFJS='lib/pdf.min.js';
 const PDFW='lib/pdf.worker.min.js';
-const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',late:false,gw:'',fi:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0,unt:[],prot:[],untReady:false,uf:'',stamm:[],colS:null};
+const S={db:null,uid:null,assets:null,downloads:null,colP:null,projects:[],pid:null,plans:[],defects:[],tab:'plans',planId:null,zoom:1,placing:null,f:{q:'',late:false,gw:'',fi:'',ei:''},un:[],loaded:false,tpls:[],colT:null,dict:null,dictT:null,due:null,dueAt:0,unt:[],prot:[],untReady:false,uf:'',stamm:[],colS:null};
 const ME=()=>window.__me||{role:'admin'};const ROLE=()=>ME().role||'';const isAdmin=()=>ROLE()==='admin';const isNU=()=>ROLE()==='nachunternehmer';
 const RL={admin:'Admin',mitarbeiter:'Mitarbeiter',nachunternehmer:'Nachunternehmer'};
 /* Projektrechte: projects = bearbeiten (bzw. Zugriff für Nachunternehmer), projects_ro = nur ansehen (Mitarbeiter) */
@@ -379,11 +380,11 @@ $('#homeBtn').onclick=async()=>{if(!$('#modal').hidden&&S.sheetClose)await S.she
 function render(){if(!S.loaded)return;S.pid?renderProject():renderHome()}
 
 /* ---------- Nur-ansehen-Modus ---------- */
-const RO_HIDE='#udFi,#prN,#prPdf,#uStd,#addPlan,#place,#plMenu,#noPlan,#uAdd,#uSeed,#dTpl,#dDel,#dSaveTpl,#dMove,#phAdd,#udAdd,#udDel,#editProj,[data-mic],[data-fr],[data-x],[data-fx],[data-sig],[data-sigx],.ph .open,.foot .red';
+const RO_HIDE='#udFi,#prN,#prPdf,#uStd,#addPlan,#place,#plMenu,#noPlan,#uAdd,#uSeed,#dTpl,#dDel,#dSaveTpl,#dMove,#dNext,#phAdd,#udAdd,#udDel,#editProj,[data-mic],[data-fr],[data-x],[data-fx],[data-sig],[data-sigx],.ph .open,.foot .red';
 const OBS_HIDE='#stNew,#sfOk,#sfDel,#gwSeed,#sdSeed,#poBtn,#prN,#prPdf';
 function roGuard(){if(isObs()){document.querySelectorAll(OBS_HIDE).forEach(e=>{if(e.style.display!=='none')e.style.display='none'});document.querySelectorAll('[id^="sf"]:not(#sfX),[id^="sd"]').forEach(e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.tagName)&&!e.disabled)e.disabled=true})}
   if(!isRO())return;document.querySelectorAll(RO_HIDE).forEach(e=>{if(e.style.display!=='none')e.style.display='none'});
-  document.querySelectorAll('#sheet [data-k],#sheet .seg button,#sheet input[type=checkbox],#tb input[data-a],#tb textarea[data-a],#tb select[data-a]').forEach(e=>{if(!e.disabled)e.disabled=true})}
+  document.querySelectorAll('#sheet [data-k],#sheet .seg button,#sheet input[type=checkbox],#sheet [data-o1],#tb input[data-a],#tb textarea[data-a],#tb select[data-a]').forEach(e=>{if(!e.disabled)e.disabled=true})}
 new MutationObserver(roGuard).observe(document.body,{childList:true,subtree:true});
 
 /* ---------- home ---------- */
@@ -440,7 +441,7 @@ async function deepLink(){const m=(location.hash||'').match(/^#(m|pr)=([\w]+)\/(
   else{if(!await wait(()=>S.prot.some(x=>x.id===id))){S.tab='report';renderProject();return}S.tab='report';renderProject();if(!isNU())openProt(id)}}
 window.addEventListener('hashchange',()=>{if(S.loaded)deepLink()});
 function openProject(id){
-  closeSubs();S.pid=id;S.tab='plans';S.planId=null;S.zoom=1;S.placing=null;S.plans=[];S.defects=[];S.f={q:'',late:false,gw:'',fi:''};
+  closeSubs();S.pid=id;S.tab='plans';S.planId=null;S.zoom=1;S.placing=null;S.plans=[];S.defects=[];S.f={q:'',late:false,gw:'',fi:'',ei:''};
   S.un.push(colPl().orderBy('created').onSnapshot(s=>{S.plans=s.docs.map(d=>({id:d.id,...d.data()}));if(S.tab==='plans')renderTab()},e=>toast('Pläne nicht ladbar ('+e.code+')')));
   S.unt=[];S.untReady=false;S.uf='';S.prot=[];
   S.un.push(colPr().onSnapshot(s=>{S.prot=s.docs.map(d=>({id:d.id,...d.data()}));if(isNU())renderNuProt();else renderProtList()},e=>{}));
@@ -716,7 +717,7 @@ async function onPlanClick(e){
   const img=$('#pimg');const r=img.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<0||x>1||y<0||y>1)return;
   const pl=curPlan();const pc=S.placing;setPlacing(null);
   if(pc.id){await saveDefect(pc.id,{x,y,planId:pl.id},true);syncCounts();openDefect(pc.id);return}
-  newDefect({planId:pl.id,x,y});
+  newDefect({...(pc.vor||{}),planId:pl.id,x,y});
 }
 function pickPlan(){const i=$('#fPlan');i.value='';i.onchange=()=>i.files[0]&&addPlanFile(i.files[0]);i.click()}
 /* ----- Planauswahl: Pläne aus einer PDF bilden eine Planmappe ----- */
@@ -820,13 +821,23 @@ const chains={},pend={},tmr={};
 function queue(id,fn){chains[id]=(chains[id]||Promise.resolve()).then(fn).catch(e=>toast(errMsg(e)));return chains[id]}
 function saveDefect(id,patch,now){pend[id]={...pend[id],...patch,updated:Date.now()};clearTimeout(tmr[id]);if(now)return flushDefect(id);tmr[id]=setTimeout(()=>flushDefect(id),600)}
 function flushDefect(id){clearTimeout(tmr[id]);const p=pend[id];if(!p)return chains[id]||Promise.resolve();delete pend[id];syncCounts();return queue(id,()=>colD().doc(id).update(p))}
+/* ----- Ort: Wohnung/Bereich und Raum; Vorschläge aus dem Flächenaufmaß, erfassten Mängeln und einer Standardliste ----- */
+const RAUM_STD=['Wohnen','Schlafen','Kind','Küche','Bad','Gäste-WC','Diele','Flur','Abstellraum','Balkon','Terrasse','Treppenhaus','Keller','Tiefgarage','Technikraum','Außenanlage'];
+const nrm=v=>String(v||'').replace(/\s+/g,'').toLowerCase();
+const uniqN=L=>{const m=new Map();L.forEach(x=>{x=String(x||'').trim();if(x&&!m.has(nrm(x)))m.set(nrm(x),x)});return [...m.values()]};
+const einheiten=()=>uniqN([...oUnits(objOf()).map(u=>u.e),...S.defects.map(d=>d.einheit).filter(Boolean).sort(deCmp),...(objOf().raeume.some(x=>x.a==='Allgemeinfläche')?['Allgemein']:[])]);
+const raeumeVon=e=>uniqN([...objOf().raeume.filter(x=>nrm(x.e)===nrm(e)).map(x=>x.r),...S.defects.filter(d=>nrm(d.einheit)===nrm(e)).map(d=>d.raum),...RAUM_STD]);
+const nimm=(v,L)=>{v=String(v||'').trim();return L.find(x=>nrm(x)===nrm(v))||v};
+const ortTxt=d=>[d.einheit,d.raum].filter(Boolean).join(', ');
+const einheitOpts=()=>[...new Set(S.defects.map(d=>d.einheit).filter(Boolean))].sort(deCmp);
 function newDefect(extra){
   const nr=S.defects.reduce((m,d)=>Math.max(m,d.nr||0),0)+1;
   const last=S.defects[S.defects.length-1]||{};
-  const ref=colD().doc();const d={nr,erstelltVon:ME().name||ME().email||'',erstelltVonId:ME().id||'',titel:'',beschreibung:'',gewerk:'',firma:'',typ:'Mangel',prio:'mittel',frist:'',status:'offen',photos:[],planId:null,x:null,y:null,created:Date.now(),updated:Date.now(),...extra};
-  if(last.gewerk&&S.lastGw)d.gewerk=S.lastGw;
+  const ref=colD().doc();const d={nr,erstelltVon:ME().name||ME().email||'',erstelltVonId:ME().id||'',titel:'',beschreibung:'',gewerk:'',firma:'',typ:'Mangel',prio:'mittel',frist:'',status:'offen',einheit:'',raum:'',photos:[],planId:null,x:null,y:null,created:Date.now(),updated:Date.now(),...extra};
+  const vp=d._person;delete d._person; /* Person erst beim Schließen speichern: dann entsteht der Mail-Entwurf mit vollständigem Text */
+  if(last.gewerk&&S.lastGw&&!d.gewerk)d.gewerk=S.lastGw;
   queue(ref.id,()=>ref.set(d));syncCounts();
-  openDefect(ref.id,{...d,id:ref.id,_new:true});
+  openDefect(ref.id,{...d,id:ref.id,_new:true,...(vp?{person:vp,_vp:vp}:{})});
 }
 
 /* ---------- defect editor ---------- */
@@ -842,6 +853,8 @@ function openDefect(id,init){
   <div class="f"><div class="lrow"><label for="dT">Kurzbezeichnung</label><button class="mini" id="dTpl">Vorlage</button><button class="mini" data-mic="dT" aria-label="Kurzbezeichnung diktieren">🎤</button></div><input id="dT" data-k="titel" value="${esc(E.titel)}" placeholder="z. B. Fliesenfuge gerissen"></div>
   <div class="f"><div class="lrow"><label for="dB">Beschreibung</label><button class="mini" data-mic="dB" aria-label="Beschreibung diktieren">🎤 Diktieren</button></div><textarea id="dB" data-k="beschreibung" placeholder="Was, wo, Umfang …">${esc(E.beschreibung)}</textarea></div>
   <div class="photos" id="dPh"></div>
+  <div class="two"><div class="f"><label for="dE">Wohnung / Bereich</label><input id="dE" data-o1="einheit" list="dEl" autocomplete="off" value="${esc(E.einheit||'')}" placeholder="z. B. WE 3"><datalist id="dEl">${einheiten().map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+  <div class="f"><label for="dRa">Raum</label><input id="dRa" data-o1="raum" list="dRl" autocomplete="off" value="${esc(E.raum||'')}" placeholder="z. B. Bad"><datalist id="dRl"></datalist></div></div>
   <div class="two"><div class="f"><label for="dG">Gewerk</label>${selHtml('dG',E.gewerk,gewerkeListe().map(g=>({v:g,l:g})),{free:false,ph:'– Gewerk wählen –',dk:'gewerk'})}</div>
   <div class="f"><label for="dF">Verantwortliche Firma</label>${sf.length?selHtml('dF',E.firma,sf.map(f=>({v:f.name,l:(pfz.includes(f.name)?'★ ':'')+f.name+(f.gewerk?' – '+f.gewerk:'')})),{free:false,ph:'– keine Firma –',dk:'firma'}):`<input id="dF" data-k="firma" list="fiL" value="${esc(E.firma)}"><datalist id="fiL">${firms.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}</div></div>
   ${isNU()?'':`<div class="f"><label for="dPe">Zuständige Person</label><select id="dPe" data-k="person"></select>
@@ -851,12 +864,21 @@ function openDefect(id,init){
   <div class="f"><label for="dP">Priorität</label><select id="dP" data-k="prio">${PRIO.map(t=>`<option ${E.prio===t?'selected':''}>${t}</option>`).join('')}</select></div></div>
   <div class="f"><label for="dD">Frist zur Beseitigung</label><input id="dD" type="date" data-k="frist" value="${esc(E.frist)}"><div class="quick">${[7,14,28].map(n=>`<button class="mini" data-fr="${n}">+${n} Tage</button>`).join('')}<button class="mini" data-fr="0">keine Frist</button></div></div>
   <div class="f"><label for="dR">Rückmeldung Nachunternehmer</label><textarea id="dR" data-k="rueckmeldung" placeholder="${isNU()?'z. B. erledigt am …, Material bestellt, Rückfrage …':'Wird vom Nachunternehmer ausgefüllt'}">${esc(E.rueckmeldung||'')}</textarea></div>
-  <div class="loc"><span class="hint" style="flex:1">${pl?`Verortet auf <b>${esc(pl.name)}</b>`:'Nicht auf einem Plan verortet'}</span>${pl?'<button class="btn" id="dShow">Auf Plan zeigen</button>':''}${S.plans.length?`<button class="btn" id="dMove">${pl?'Position ändern':'Auf Plan setzen'}</button>`:''}</div>
-  </div><div class="foot"><button class="btn red" id="dDel">Mangel löschen</button><button class="btn" id="dSaveTpl">Als Vorlage speichern</button></div>`);
+  <div class="loc"><span class="hint" style="flex:1 1 220px">${pl?`Verortet auf <b>${esc(pl.name)}</b>`:'Nicht auf einem Plan verortet'}</span>${pl?'<button class="btn" id="dShow">Auf Plan zeigen</button>':''}${S.plans.length?`<button class="btn" id="dMove">${pl?'Position ändern':'Auf Plan setzen'}</button>`:''}</div>
+  </div><div class="foot"><button class="btn red" id="dDel">Mangel löschen</button><button class="btn" id="dSaveTpl">Als Vorlage speichern</button><button class="btn y" id="dNext">Speichern + nächster Mangel</button></div>`);
   const sh=$('#sheet');
-  if(isNU()){sh.querySelectorAll('[data-k]').forEach(el=>{if(el.dataset.k!=='rueckmeldung')el.disabled=true});['#dTpl','#dDel','#dSaveTpl','#dMove'].forEach(q=>{const x=sh.querySelector(q);if(x)x.remove()});sh.querySelectorAll('[data-mic],[data-fr]').forEach(x=>x.remove());sh.querySelectorAll('#dSt [data-s]').forEach(b=>{if(b.dataset.s==='offen'||b.dataset.s==='abgenommen')b.disabled=true});if(E.status==='abgenommen')sh.querySelectorAll('#dSt [data-s]').forEach(b=>b.disabled=true);$('#dR').placeholder='z. B. erledigt am …, Material bestellt, Rückfrage …'}
-  const close=async()=>{await flushDefect(id);closeSheet();if(E._new&&!E.titel&&!E.beschreibung&&!E.photos.length){await chains[id];colD().doc(id).delete().catch(()=>{});toast('Leerer Eintrag verworfen');syncCounts()}};
+  if(isNU()){sh.querySelectorAll('[data-k]').forEach(el=>{if(el.dataset.k!=='rueckmeldung')el.disabled=true});sh.querySelectorAll('[data-o1]').forEach(x=>x.disabled=true);['#dTpl','#dDel','#dSaveTpl','#dMove','#dNext'].forEach(q=>{const x=sh.querySelector(q);if(x)x.remove()});sh.querySelectorAll('[data-mic],[data-fr]').forEach(x=>x.remove());sh.querySelectorAll('#dSt [data-s]').forEach(b=>{if(b.dataset.s==='offen'||b.dataset.s==='abgenommen')b.disabled=true});if(E.status==='abgenommen')sh.querySelectorAll('#dSt [data-s]').forEach(b=>b.disabled=true);$('#dR').placeholder='z. B. erledigt am …, Material bestellt, Rückfrage …'}
+  const leer=()=>!E.titel&&!E.beschreibung&&!E.photos.length;
+  const ortSave=()=>{if(isNU()||isRO())return;const a=$('#dE'),b=$('#dRa');if(!a||!b)return;const e=nimm(a.value,einheiten()),ra=nimm(b.value,raeumeVon(e));a.value=e;b.value=ra;if(e!==(E.einheit||'')||ra!==(E.raum||'')){E.einheit=e;E.raum=ra;saveDefect(id,{einheit:e,raum:ra})}};
+  const fillRa=()=>{$('#dRl').innerHTML=raeumeVon($('#dE').value).map(x=>`<option value="${esc(x)}">`).join('')};fillRa();
+  $('#dE').oninput=fillRa;$('#dE').onchange=$('#dRa').onchange=ortSave;
+  const close=async()=>{ortSave();if(E._vp&&E.person===E._vp&&!leer())saveDefect(id,{person:E.person});await flushDefect(id);closeSheet();if(E._new&&!E.titel&&!E.beschreibung&&!E.photos.length){await chains[id];colD().doc(id).delete().catch(()=>{});toast('Leerer Eintrag verworfen');syncCounts()}};
   S.sheetClose=close;$('#dOk').onclick=close;
+  /* Serie: Ort, Gewerk, Firma, Person und Frist übernehmen; auf einem Plan zuerst die neue Stelle antippen */
+  if($('#dNext'))$('#dNext').onclick=async()=>{if(leer()){toast('Bitte zuerst Bezeichnung, Beschreibung oder Foto erfassen');return}
+    $('#dNext').disabled=true;await close();const v={};['einheit','raum','gewerk','firma','frist','typ','prio','wfPerson','wfErsteller'].forEach(k=>{if(E[k]!==undefined&&E[k]!=='')v[k]=E[k]});if(E.person)v._person=E.person;
+    if(E.planId&&S.plans.some(p=>p.id===E.planId)){S.tab='plans';S.planId=E.planId;renderProject();setPlacing({vor:v});toast(`Mangel #${E.nr} gespeichert. Stelle des nächsten Mangels antippen`,4000)}
+    else{newDefect(v);toast(`Mangel #${E.nr} gespeichert`)}};
   const fillPe=()=>{const pe=$('#dPe');if(!pe)return;const own=personen().filter(x=>E.firma&&x.firma===E.firma),L=own.length?own:personen();
     pe.innerHTML='<option value="">– keine Person –</option>'+L.map(x=>`<option value="${esc(x.name)}" ${E.person===x.name?'selected':''}>${esc(pOpt(x).l)}${x.email?'':' (ohne E-Mail)'}</option>`).join('')+(E.person&&!L.some(x=>x.name===E.person)?`<option selected value="${esc(E.person)}">${esc(E.person)}</option>`:'')};fillPe();
   if($('#dWp')){$('#dWp').onchange=()=>{E.wfPerson=$('#dWp').checked;saveDefect(id,{wfPerson:E.wfPerson})};$('#dWc').onchange=()=>{E.wfErsteller=$('#dWc').checked;saveDefect(id,{wfErsteller:E.wfErsteller})}}
@@ -883,18 +905,20 @@ function openDefect(id,init){
 /* Status ein-/ausblenden (Mehrfachauswahl), bleibt im Browser gespeichert */
 const stHidden=()=>{if(!S.stHide){try{S.stHide=new Set(JSON.parse(localStorage.getItem('ba_stHide')||'[]'))}catch(e){S.stHide=new Set()}}return S.stHide};
 const stHideSave=()=>{try{localStorage.setItem('ba_stHide',JSON.stringify([...stHidden()]))}catch(e){}};
-function filtered(){const f=S.f,q=f.q.toLowerCase(),H=stHidden();return S.defects.filter(d=>!H.has(d.status||'offen')&&(!f.late||isLate(d))&&(!f.gw||d.gewerk===f.gw)&&(!f.fi||d.firma===f.fi)&&(!q||[d.titel,d.beschreibung,d.gewerk,d.firma,String(d.nr)].join(' ').toLowerCase().includes(q)))}
+function filtered(){const f=S.f,q=f.q.toLowerCase(),H=stHidden();return S.defects.filter(d=>!H.has(d.status||'offen')&&(!f.late||isLate(d))&&(!f.gw||d.gewerk===f.gw)&&(!f.fi||d.firma===f.fi)&&(!f.ei||(f.ei==='__ohne'?!d.einheit:d.einheit===f.ei))&&(!q||[d.titel,d.beschreibung,d.einheit,d.raum,d.gewerk,d.firma,String(d.nr)].join(' ').toLowerCase().includes(q)))}
 function renderList(tb){
   const gws=[...new Set(S.defects.map(d=>d.gewerk).filter(Boolean))].sort(),fis=[...new Set(S.defects.map(d=>d.firma).filter(Boolean))].sort();
-  tb.innerHTML=`<div class="filters"><input class="q" id="fq" type="search" placeholder="Suchen: Nr., Text, Firma …" value="${esc(S.f.q)}" aria-label="Suchen">
+  const eis=einheitOpts();if(S.f.ei&&S.f.ei!=='__ohne'&&!eis.includes(S.f.ei))S.f.ei='';
+  tb.innerHTML=`<div class="filters ort"><input class="q" id="fq" type="search" placeholder="Suchen: Nr., Text, Raum, Firma …" value="${esc(S.f.q)}" aria-label="Suchen">
+  <select id="fei" aria-label="Wohnung oder Bereich"><option value="">Alle Wohnungen</option>${eis.map(g=>`<option>${esc(g)}</option>`).join('')}<option value="__ohne">ohne Wohnung</option></select>
   <select id="fgw" aria-label="Gewerk"><option value="">Alle Gewerke</option>${gws.map(g=>`<option>${esc(g)}</option>`).join('')}</select>
   <select id="ffi" aria-label="Firma"><option value="">Alle Firmen</option>${fis.map(g=>`<option>${esc(g)}</option>`).join('')}</select></div>
   <div class="fchips" id="fch" role="group" aria-label="Status ein- oder ausblenden"></div>
   <div class="ptools"><span class="hint" id="lc"></span><span class="sp"></span><button class="btn" id="icsP">Fristen → Kalender</button><button class="btn" id="noPlan">+ Mangel ohne Plan</button></div><div class="rows" id="rows"></div>`;
-  $('#fgw').value=S.f.gw;renderFchips();$('#ffi').value=S.f.fi;
+  $('#fgw').value=S.f.gw;$('#fei').value=S.f.ei;renderFchips();$('#ffi').value=S.f.fi;
   $('#fq').oninput=e=>{S.f.q=e.target.value;renderRows()};
-  [['fgw','gw'],['ffi','fi']].forEach(([i,k])=>$('#'+i).onchange=e=>{S.f[k]=e.target.value;renderRows()});
-  if(isNU())$('#noPlan').remove();else $('#noPlan').onclick=()=>newDefect({});
+  [['fgw','gw'],['ffi','fi'],['fei','ei']].forEach(([i,k])=>$('#'+i).onchange=e=>{S.f[k]=e.target.value;renderRows()});
+  if(isNU())$('#noPlan').remove();else $('#noPlan').onclick=()=>newDefect(S.f.ei&&S.f.ei!=='__ohne'?{einheit:S.f.ei}:{});
   $('#icsP').onclick=()=>{const p=proj();saveIcs(S.defects.filter(isDue).map(d=>({...d,pname:pTitle(p)})),'Fristen-'+pTitle(p))};
   renderRows();
 }
@@ -904,7 +928,7 @@ function renderFchips(){const el=$('#fch');if(!el)return;const H=stHidden(),c=co
   el.querySelector('[data-fl]').onclick=()=>{S.f.late=!S.f.late;renderFchips();renderRows()}}
 function renderRows(){const box=$('#rows');if(!box)return;const L=filtered();$('#lc').textContent=`${L.length} von ${S.defects.length} Einträgen`;
   if(!S.defects.length){box.innerHTML='<div class="empty"><h2>Noch keine Mängel</h2><p>Setze Mängel im Reiter „Pläne“ direkt auf den Grundriss oder lege sie hier ohne Plan an.</p></div>';return}
-  box.innerHTML=L.map(d=>{const pl=S.plans.find(p=>p.id===d.planId);return `<button class="row" data-d="${esc(d.id)}"><span class="nr">${esc(d.nr)}</span>${d.photos&&d.photos[0]?`<img class="th" src="${esc(blobUrl(d.photos[0]))}" alt="" loading="lazy">`:'<span class="th none">kein Foto</span>'}<span><h4>${esc(d.titel||'(ohne Bezeichnung)')}</h4><div class="m">${esc([d.gewerk,d.firma,pl&&pl.name].filter(Boolean).join(' · ')||d.typ)}${d.frist?` · <span class="${isLate(d)?'late':''}">Frist ${esc(fmtD(d.frist))}</span>`:''}${d.rueckmeldung?' · 💬 Rückmeldung':''}</div></span><span class="tag s-${esc(d.status)}">${esc(STL[d.status]||d.status)}</span></button>`}).join('')||'<p class="hint">Keine Treffer für diesen Filter.</p>';
+  box.innerHTML=L.map(d=>{const pl=S.plans.find(p=>p.id===d.planId);return `<button class="row" data-d="${esc(d.id)}"><span class="nr">${esc(d.nr)}</span>${d.photos&&d.photos[0]?`<img class="th" src="${esc(blobUrl(d.photos[0]))}" alt="" loading="lazy">`:'<span class="th none">kein Foto</span>'}<span><h4>${esc(d.titel||'(ohne Bezeichnung)')}</h4><div class="m">${ortTxt(d)?`<b>${esc(ortTxt(d))}</b> · `:''}${esc([d.gewerk,d.firma,pl&&pl.name].filter(Boolean).join(' · ')||d.typ)}${d.frist?` · <span class="${isLate(d)?'late':''}">Frist ${esc(fmtD(d.frist))}</span>`:''}${d.rueckmeldung?' · 💬 Rückmeldung':''}</div></span><span class="tag s-${esc(d.status)}">${esc(STL[d.status]||d.status)}</span></button>`}).join('')||'<p class="hint">Keine Treffer für diesen Filter.</p>';
   box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>openDefect(b.dataset.d))}
 
 /* ---------- Unterlagen ---------- */
@@ -1132,13 +1156,14 @@ function renderReport(tb){
    <div class="two"><div class="f"><label for="rT">Titel</label><select id="rT"><option>Abnahmeprotokoll</option><option>Mängelbericht</option><option>Begehungsprotokoll</option></select></div>
    <div class="f"><label for="rS">Umfang</label><select id="rS"><option value="">Alle Einträge</option><option value="open">Nur offene + in Bearbeitung</option><option value="notacc">Alles außer abgenommen</option></select></div></div>
    <div class="two"><div class="f"><label for="rF">Firma</label><select id="rF"><option value="">Alle Firmen</option>${fis.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><div class="f"><label for="rG">Gewerk</label><select id="rG"><option value="">Alle Gewerke</option>${gws.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div></div>
+   ${einheitOpts().length?`<div class="f"><label for="rE">Wohnung / Bereich</label><select id="rE"><option value="">Alle Wohnungen und Bereiche</option>${einheitOpts().map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>`:''}
    <div class="radio"><label><input type="checkbox" id="rP" checked>Pläne mit Pins</label><label><input type="checkbox" id="rL" checked>Planausschnitt je Mangel</label><label><input type="checkbox" id="rB" checked>Fotos</label><label><input type="checkbox" id="rN" checked>Offene Unterlagen</label></div>
    <button class="btn y" id="mk">PDF erstellen</button><p class="hint" id="mkh">Für einen Bericht an eine einzelne Firma oben die Firma wählen.</p>
   </div>`;
   renderSummary();renderUntSum();$('#goUnt').onclick=()=>{S.tab='unt';renderProject()};
   renderProtList();$('#prN').onclick=()=>newProt();$('#prDlAll').onclick=protDownload;
   $('#mk').onclick=async()=>{const btn=$('#mk'),h=$('#mkh');btn.disabled=true;
-    const o={title:$('#rT').value,st:$('#rS').value,fi:$('#rF').value,gw:$('#rG').value,plans:$('#rP').checked,loc:$('#rL').checked,photos:$('#rB').checked,sig:false,unt:$('#rN').checked};
+    const o={title:$('#rT').value,st:$('#rS').value,fi:$('#rF').value,gw:$('#rG').value,ei:$('#rE')?$('#rE').value:'',plans:$('#rP').checked,loc:$('#rL').checked,photos:$('#rB').checked,sig:false,unt:$('#rN').checked};
     const r=await makeReport({},o,m=>h.textContent=m);btn.disabled=false;if(!r)return;const x=await S.downloads.save({filename:r.fname,data:r.blob});if(x&&x.status==='saved')toast('PDF gespeichert')};
 }
 const PROT_FORM=(a,p)=>`  <div class="box"><h3>Termin</h3>
@@ -1186,6 +1211,7 @@ function openProt(id){const a=S.prot.find(x=>x.id===id);if(!a)return;const p=pro
   ${PROT_FORM(a,p)}
   <div class="box"><h3>PDF</h3>
    <div class="f"><label for="prS">Umfang der Mängel</label><select id="prS"><option value="">Alle Einträge</option><option value="open" ${o.st==='open'?'selected':''}>Nur offene + in Bearbeitung</option><option value="notacc" ${o.st==='notacc'?'selected':''}>Alles außer abgenommen</option></select></div>
+   ${einheitOpts().length||o.ei?`<div class="f"><label for="prEi">Wohnung / Bereich</label><select id="prEi"><option value="">Alle Wohnungen und Bereiche</option>${[...new Set([...einheitOpts(),o.ei].filter(Boolean))].map(x=>`<option ${o.ei===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div>`:''}
    <div class="radio"><label><input type="checkbox" data-o="plans" ${o.plans!==false?'checked':''}>Pläne mit Pins</label><label><input type="checkbox" data-o="loc" ${o.loc!==false?'checked':''}>Planausschnitt je Mangel</label><label><input type="checkbox" data-o="photos" ${o.photos!==false?'checked':''}>Fotos</label><label><input type="checkbox" data-o="unt" ${o.unt!==false?'checked':''}>Übergabeunterlagen</label></div>
    <div class="loc" style="flex-wrap:wrap;gap:8px;margin-top:8px"><button class="btn y" id="prPdf">PDF erstellen &amp; speichern</button>${a.pdf?'<button class="btn" id="prDl">PDF öffnen</button>':''}${a.pdf&&!roGuardQuiet()?'<button class="btn" id="prMail">Per E-Mail versenden</button>':''}</div>
    <p class="hint" id="prH">${a.pdf?'Gespeichertes PDF vom '+new Date(a.pdfAt||0).toLocaleString('de-DE')+'.':'Noch kein PDF gespeichert.'} Mit beiden Unterschriften wird das Protokoll auf „Unterschrieben“ gesetzt.</p></div>
@@ -1195,12 +1221,12 @@ function openProt(id){const a=S.prot.find(x=>x.id===id);if(!a)return;const p=pro
   sh.querySelectorAll('[data-a]').forEach(el=>{const ev=el.tagName==='SELECT'||el.type==='date'?'change':'input';let t;el.addEventListener(ev,()=>{clearTimeout(t);t=setTimeout(()=>{touch({[el.dataset.a]:el.value});if(el.dataset.a==='firma')openProt(id)},ev==='input'?700:0)})});
   sh.querySelectorAll('input[name=erg]').forEach(r=>r.onchange=()=>touch({ergebnis:r.value}));
   sh.querySelectorAll('[data-o]').forEach(c=>c.onchange=()=>protSave(id,{opt:{...(a.opt||{}),[c.dataset.o]:c.checked}}));
-  $('#prS').onchange=()=>protSave(id,{opt:{...(a.opt||{}),st:$('#prS').value}});
+  $('#prS').onchange=()=>protSave(id,{opt:{...(a.opt||{}),st:$('#prS').value}});if($('#prEi')){$('#prEi').disabled=roGuardQuiet();$('#prEi').onchange=()=>touch({opt:{...(a.opt||{}),ei:$('#prEi').value}})}
   sh.querySelectorAll('[data-sig]').forEach(b=>b.onclick=()=>signPad(b.dataset.sig,async sid=>{const k=b.dataset.sig,old=a['sig'+k];await protSave(id,{['sig'+k]:sid,['sigAt'+k]:Date.now(),status:'entwurf'});dropAsset(old);openProt(id)},()=>openProt(id)));
   sh.querySelectorAll('[data-sigx]').forEach(b=>b.onclick=async()=>{const k=b.dataset.sigx,old=a['sig'+k];await protSave(id,{['sig'+k]:null,status:'entwurf'});dropAsset(old);openProt(id)});
   $('#aTp').onclick=pickTeilnehmer;
   $('#prPdf').onclick=async()=>{const btn=$('#prPdf');btn.disabled=true;await prChain;const op=a.opt||{};
-    const r=await makeReport(a,{title:a.titel||'Abnahmeprotokoll',st:op.st||'',fi:a.firma||'',gw:'',plans:op.plans!==false,loc:op.loc!==false,photos:op.photos!==false,sig:true,unt:op.unt!==false},m=>$('#prH').textContent=m);
+    const r=await makeReport(a,{title:a.titel||'Abnahmeprotokoll',st:op.st||'',fi:a.firma||'',gw:'',ei:op.ei||'',plans:op.plans!==false,loc:op.loc!==false,photos:op.photos!==false,sig:true,unt:op.unt!==false},m=>$('#prH').textContent=m);
     if(!r){btn.disabled=false;return}
     try{const old=a.pdf;const pid=await upload(new File([r.blob],r.fname,{type:'application/pdf'}));await protSave(id,{pdf:pid,pdfName:r.fname,pdfAt:Date.now(),status:a.sigAG&&a.sigAN?'unterschrieben':'entwurf'});dropAsset(old);
       if(a.sigAG&&a.sigAN&&await protDraft(a))toast('PDF gespeichert – Mail-Entwurf mit Anhang liegt im Postausgang',5000);else toast('PDF gespeichert');openProt(id)}catch(e){toast(errMsg(e));btn.disabled=false}};
@@ -1308,7 +1334,7 @@ function cropAround(pc,d){const s=Math.round(Math.max(pc.width,pc.height)*.22);c
 /* PDF für ein Protokoll a mit Optionen o erzeugen; gibt {blob,fname} zurück */
 async function makeReport(a,o,say=()=>{}){
   const p=proj();
-  const ds=S.defects.filter(d=>(!o.st||(o.st==='open'?(d.status==='offen'||d.status==='arbeit'):d.status!=='abgenommen'))&&(!o.fi||d.firma===o.fi)&&(!o.gw||d.gewerk===o.gw)).sort((x,y)=>x.nr-y.nr);
+  const ds=S.defects.filter(d=>(!o.st||(o.st==='open'?(d.status==='offen'||d.status==='arbeit'):d.status!=='abgenommen'))&&(!o.fi||d.firma===o.fi)&&(!o.gw||d.gewerk===o.gw)&&(!o.ei||d.einheit===o.ei)).sort((x,y)=>x.nr-y.nr);
   try{
     say('Bibliothek wird geladen …');await loadScript(JSPDF);const {jsPDF}=window.jspdf;
     const doc=new jsPDF({unit:'mm',format:'a4',compress:true});const M=15;let W=210,H=297,y=0;
@@ -1323,8 +1349,8 @@ async function makeReport(a,o,say=()=>{}){
     dims();doc.setFillColor(31,35,40);doc.rect(0,0,W,34,'F');doc.setFillColor(255,212,0);doc.rect(0,34,W,2,'F');
     font(22,1,255);doc.text(o.title,M,18);font(10.5,0,[210,214,218]);doc.text(doc.splitTextToSize([p.adresse,p.name].filter(Boolean).join(' – '),W-2*M)[0],M,27);y=48;
     hl('Projekt');kv('Adresse',p.adresse);kv('Vorhaben',p.name);kv('Projektnummer',p.nr);kv('Auftraggeber',p.ag);kv('Auftragnehmer',p.an);kv('Bauleitung',p.bl);y+=3;
-    hl(a.datum||a.art?'Termin':'Umfang');if(o.fi)kv('Abnahme der Leistung',o.fi);kv('Art',a.art);kv('Datum',[fmtD(a.datum),zeitText(a)].filter(Boolean).join(', '));kv('Ort / Bereich',a.ort);kv('Teilnehmer',a.teilnehmer);
-    const scope=[o.fi&&'Firma: '+o.fi,o.gw&&'Gewerk: '+o.gw,o.st==='open'?'nur offene Punkte':o.st==='notacc'?'ohne abgenommene Punkte':''].filter(Boolean).join(', ');kv('Umfang',scope||'alle erfassten Punkte');y+=3;
+    hl(a.datum||a.art?'Termin':'Umfang');if(o.fi)kv('Abnahme der Leistung',o.fi);if(o.ei)kv('Wohnung / Bereich',o.ei);kv('Art',a.art);kv('Datum',[fmtD(a.datum),zeitText(a)].filter(Boolean).join(', '));kv('Ort / Bereich',a.ort);kv('Teilnehmer',a.teilnehmer);
+    const scope=[o.fi&&'Firma: '+o.fi,o.gw&&'Gewerk: '+o.gw,o.ei&&'Wohnung / Bereich: '+o.ei,o.st==='open'?'nur offene Punkte':o.st==='notacc'?'ohne abgenommene Punkte':''].filter(Boolean).join(', ');kv('Umfang',scope||'alle erfassten Punkte');y+=3;
     hl('Zusammenfassung');const c=counts(ds);need(22);const bw=(W-2*M-9)/4;ST.forEach(([k,l],i)=>{const bx=M+i*(bw+3);doc.setFillColor(...SRGB[k]);doc.roundedRect(bx,y,bw,17,2,2,'F');font(17,1,255);doc.text(String(c[k]||0),bx+4,y+8.5);font(8.5,0,255);doc.text(l,bx+4,y+14)});y+=23;
     font(10,0);doc.text(`${c.total} Einträge${c.late?`, davon ${c.late} mit überschrittener Frist`:''}.`,M,y);y+=7;
     const byG={};ds.forEach(d=>{const g=d.gewerk||'ohne Gewerk';byG[g]=byG[g]||{n:0,o:0};byG[g].n++;if(d.status==='offen'||d.status==='arbeit')byG[g].o++});
@@ -1344,7 +1370,7 @@ async function makeReport(a,o,say=()=>{}){
       if(o.loc&&pl&&pcs[pl.id]&&d.x!=null)imgs.push({...cropAround(pcs[pl.id],d),cap:'Lage im Plan'});
       if(o.photos)for(const ph of (d.photos||[]).slice(0,7)){try{imgs.push({...(await bmToJpeg(await getImg(ph),1000)),cap:''})}catch(e){}}
       font(10,0);const dtx=[d.beschreibung,d.rueckmeldung&&('Rückmeldung NU: '+d.rueckmeldung)].filter(Boolean).join('\n');const desc=dtx?doc.splitTextToSize(dtx,W-2*M-8):[];
-      const meta=[d.typ,'Prio: '+(d.prio||'–'),d.gewerk&&'Gewerk: '+d.gewerk,d.firma&&'Firma: '+d.firma,d.frist&&'Frist: '+fmtD(d.frist)+(isLate(d)?' (überschritten)':''),pl&&'Plan: '+pl.name].filter(Boolean).join('   ·   ');
+      const meta=[ortTxt(d)&&'Ort: '+ortTxt(d),d.typ,'Prio: '+(d.prio||'–'),d.gewerk&&'Gewerk: '+d.gewerk,d.firma&&'Firma: '+d.firma,d.frist&&'Frist: '+fmtD(d.frist)+(isLate(d)?' (überschritten)':''),pl&&'Plan: '+pl.name].filter(Boolean).join('   ·   ');
       font(8.5,0);const ml=doc.splitTextToSize(meta,W-2*M-8);
       const rows=Math.ceil(imgs.length/4);const hh=8+ml.length*4+desc.length*4.6+rows*(ch+3)+5;need(Math.min(hh,H-40));
       const y0=y,pg0=doc.getNumberOfPages();doc.setFillColor(...(SRGB[d.status]||SRGB.offen));
@@ -1371,7 +1397,7 @@ async function makeReport(a,o,say=()=>{}){
     /* footer */
     const n=doc.getNumberOfPages();const stamp=new Date().toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
     for(let i=1;i<=n;i++){doc.setPage(i);dims();font(7.5,0,120);doc.text(`Erstellt am ${stamp}`,M,H-7);doc.text(`Seite ${i} von ${n}`,W-M,H-7,{align:'right'})}
-    const fname=`${o.title}${a.nr?'_Nr'+a.nr:''}${o.fi?'_'+o.fi.replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,30):''}_${String(pTitle(p)).replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,50)}_${(a.datum||today())}.pdf`;
+    const fname=`${o.title}${a.nr?'_Nr'+a.nr:''}${o.fi?'_'+o.fi.replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,30):''}${o.ei?'_'+o.ei.replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,30):''}_${String(pTitle(p)).replace(/[^\wäöüÄÖÜß-]+/g,'_').slice(0,50)}_${(a.datum||today())}.pdf`;
     const blob=doc.output('blob');say(`PDF fertig (${(blob.size/1048576).toFixed(1)} MB).`);
     return {blob,fname};
   }catch(e){toast('PDF fehlgeschlagen: '+(e.message||e),6000);say('Fehler beim Erstellen.');return null}
@@ -1467,7 +1493,7 @@ async function saveIcs(L,name){
   const TZ=['BEGIN:VTIMEZONE','TZID:Europe/Berlin','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:MESZ','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:MEZ','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE'];
   const ev=L.map(d=>['BEGIN:VEVENT',`UID:${d.id}@bauabnahme`,`DTSTAMP:${stamp}`,`DTSTART;TZID=Europe/Berlin:${d.frist.replace(/-/g,'')}T080000`,`DTEND;TZID=Europe/Berlin:${d.frist.replace(/-/g,'')}T090000`,
     `SUMMARY:${icsEsc(`Frist #${d.nr} ${d.titel||'Mangel'}${d.firma?' – '+d.firma:''}`)}`,
-    `DESCRIPTION:${icsEsc([d.pname&&('Projekt: '+d.pname),d.gewerk&&('Gewerk: '+d.gewerk),d.firma&&('Firma: '+d.firma),'Status: '+(STL[d.status]||d.status),d.beschreibung].filter(Boolean).join('\n'))}`,
+    `DESCRIPTION:${icsEsc([d.pname&&('Projekt: '+d.pname),ortTxt(d)&&('Ort: '+ortTxt(d)),d.gewerk&&('Gewerk: '+d.gewerk),d.firma&&('Firma: '+d.firma),'Status: '+(STL[d.status]||d.status),d.beschreibung].filter(Boolean).join('\n'))}`,
     'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc('Frist heute: #'+d.nr+' '+(d.titel||'Mangel'))}`,'TRIGGER:-PT15M','END:VALARM','END:VEVENT']);
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Bauabnahme//DE','CALSCALE:GREGORIAN','METHOD:PUBLISH',...TZ,...ev.flat(),'END:VCALENDAR'].map(icsFold).join('\r\n')+'\r\n';
   const fname=name.replace(/[^\wäöüÄÖÜß .-]/g,'').trim().replace(/\s+/g,'-')+'.ics';

@@ -7,10 +7,10 @@
   const test = /^(bauabnahme-test\.|localhost$|127\.)/.test(h);
   window.BA_HINWEIS = echt ? "Echtbetrieb" : test ? "Testsystem" : "Lokaler Zugriff";
   window.BA_ECHT = echt;
-  /* Testsystem: eigenes Symbol mit „TEST“ und eigener Name für den Home-Bildschirm */
+  /* Testsystem: Haus-Symbol mit rotem „Test“ und eigener Name für den Home-Bildschirm */
   if (test) {
     document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]').forEach((l) => {
-      l.href = l.getAttribute("href").replace(/\.png$/, "-test.png");
+      l.href = l.getAttribute("href").replace(/\.png$/, "-haus-test.png");
     });
     const t = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (t) t.content = "Bauabnahme Test";

@@ -50,13 +50,23 @@ const css=`#login{position:fixed;inset:0;z-index:100;background:#F5F7F9;border-t
 #login input:focus{outline:2px solid #0066B3;outline-offset:0;border-color:#0066B3}
 #login button{min-height:48px;border:0;border-radius:999px;background:#0066B3;color:#fff;font-weight:600;font-size:17px}
 #login button:hover{background:#004F8C}
+#login .lnk{background:none;color:#0066B3;text-decoration:underline;font-size:16px;min-height:44px}
+#login .lnk:hover{background:none;color:#004F8C}
+#login .err.ok{color:#0F5C36}
 #login .err{color:#c62828;font-weight:600;min-height:1em}
 #login .hw{justify-self:start;padding:5px 12px 4px;border-radius:6px;background:#FFE8D6;color:#8A3A00;font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
 #login .hw.echt{background:#D9F2E3;color:#0F5C36}`;
 function showLogin(msg){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
-  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><img class="lg" src="logo-vbmh.png" alt="Volksbank Mittelhessen"><h1>VBMH-Bauabnahme</h1>${window.BA_HINWEIS?`<span class="hw${window.BA_ECHT?' echt':''}">${String(window.BA_HINWEIS).replace(/[<>&]/g,'')}</span>`:''}<p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button></form>`;
+  const d=document.createElement('div');d.id='login';d.innerHTML=`<form><img class="lg" src="logo-vbmh.png" alt="Volksbank Mittelhessen"><h1>VBMH-Bauabnahme</h1>${window.BA_HINWEIS?`<span class="hw${window.BA_ECHT?' echt':''}">${String(window.BA_HINWEIS).replace(/[<>&]/g,'')}</span>`:''}<p>Bitte anmelden</p><input id="lgE" type="email" autocomplete="username" placeholder="E-Mail" required><input id="lgP" type="password" autocomplete="current-password" placeholder="Passwort" required><div class="err" id="lgX"></div><button>Anmelden</button><button type="button" class="lnk" id="lgV">Passwort vergessen?</button></form>`;
   document.body.appendChild(d);if(msg)d.querySelector('#lgX').textContent=msg;
-  d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=d.querySelector('button');b.disabled=true;d.querySelector('#lgX').textContent='';
+  const say=(t,ok)=>{const x=d.querySelector('#lgX');x.textContent=t;x.classList.toggle('ok',!!ok)};
+  /* Absichtlich dieselbe Meldung für bekannte und unbekannte Adressen, damit niemand Zugänge erraten kann */
+  d.querySelector('#lgV').onclick=async ev=>{const m=d.querySelector('#lgE'),v=ev.currentTarget;if(!m.value.trim()||!m.checkValidity()){say('Bitte oben zuerst deine E-Mail-Adresse eintragen.');m.focus();return}
+    v.disabled=true;say('');
+    try{await pb.collection('users').requestPasswordReset(m.value.trim());say('Falls es für diese Adresse einen Zugang gibt, ist eine Mail mit einem Link unterwegs. Bitte auch im Spam-Ordner nachsehen.',true)}
+    catch(e){say(e.status===0?'Server nicht erreichbar – bitte Verbindung prüfen.':e.status===429?'Zu viele Versuche. Bitte warte ein paar Minuten.':'Die Mail konnte nicht angefordert werden. Bitte wende dich an den Administrator.')}
+    setTimeout(()=>{v.disabled=false},8000)};
+  d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=d.querySelector('button');b.disabled=true;say('');
     try{await pb.collection('users').authWithPassword(d.querySelector('#lgE').value.trim(),d.querySelector('#lgP').value);d.remove();ready()}
     catch(e){d.querySelector('#lgX').textContent=e.status===0?'Server nicht erreichbar – bitte Verbindung prüfen.':e.status===400?'E-Mail oder Passwort falsch.':'Der Server antwortet nicht richtig (Fehler '+e.status+'). Bitte später erneut versuchen.';b.disabled=false}}}
 window.__logout=()=>{pb.authStore.clear();location.reload()};

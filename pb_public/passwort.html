@@ -33,5 +33,5 @@ f.onsubmit=async e=>{e.preventDefault();x.textContent='';const a=p1.value,b=p2.v
   f.querySelector('button').disabled=true;
   try{await pb.collection('users').confirmPasswordReset(token,a,b);
     f.innerHTML='<h1>Fertig ✓</h1><p>Dein Passwort ist gespeichert. Melde dich jetzt mit deiner E-Mail-Adresse und dem neuen Passwort an.</p><a class="b" href="/">Zur Bauabnahme</a>'}
-  catch(err){x.textContent=err.status===0?'Server nicht erreichbar.':'Der Link ist abgelaufen oder wurde schon benutzt. Bitte eine neue Einladung anfordern.';f.querySelector('button').disabled=false}};
+  catch(err){x.textContent=err.status===0?'Server nicht erreichbar.':'Der Link ist abgelaufen oder wurde schon benutzt. Auf der Anmeldeseite kannst du über „Passwort vergessen?“ einen neuen anfordern.';f.querySelector('button').disabled=false}};
 </script></body></html>

@@ -92,6 +92,27 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .ptools .z{width:44px;padding:0;font-size:20px}
 .ptools .zl{font-size:14px;color:var(--mut);width:44px;text-align:center}
 .sp{flex:1}
+.pbar{display:flex;gap:8px;align-items:stretch;margin-bottom:6px}
+.pbar .z{width:44px;padding:0;font-size:24px;height:auto;flex:none}
+.pcur{flex:1;display:flex;align-items:center;gap:12px;min-height:60px;padding:6px 14px 6px 6px;border:1.5px solid var(--brand);border-radius:12px;background:var(--card);text-align:left}
+.pcur:hover{background:var(--tint)}
+.pcur img{width:64px;height:46px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;flex:none}
+.pcur>span{flex:1}.pcur b,.pcur small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcur b{font-size:17px;line-height:1.3;color:var(--brand-ink)}.pcur small{font-size:13px;color:var(--mut)}.pcur i{font-style:normal;font-size:20px;color:var(--brand);flex:none}
+.pfl{display:flex;flex-wrap:wrap;gap:8px}.pfl input{flex:1 1 200px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}.pfl .chip{min-height:44px}
+.pg{margin-bottom:14px}.pg summary{cursor:pointer;min-height:44px;padding:9px 12px;background:var(--tint);border-radius:10px;color:var(--brand-ink);overflow-wrap:anywhere}.pg summary small{color:var(--mut);margin-left:8px;white-space:nowrap}.pg[open] summary{margin-bottom:10px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pcard{position:relative;display:flex;flex-direction:column;background:var(--card);border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.pcard.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+.pcard>button:first-child{flex:1;display:flex;flex-direction:column;align-items:stretch;width:100%;border:0;background:transparent;padding:0 0 8px;text-align:left}
+.pcard img,.pcard .pth{display:grid;place-items:center;width:100%;aspect-ratio:4/3;object-fit:contain;background:#fff;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut)}
+.pcard b{display:block;padding:8px 10px 0;font-size:15px;line-height:1.25;overflow-wrap:anywhere}.pcard small{display:block;padding:2px 10px 0;font-size:13px;color:var(--mut)}
+.pcard .ren{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.94);color:var(--brand);font-size:17px;padding:0}
+.pcard.sel.on::before{content:"✓";position:absolute;top:6px;left:6px;width:32px;height:32px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
+.pcard input{margin:0 8px 8px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:16px;background:#fff}
+.pfoot{position:sticky;bottom:-16px;align-items:center;flex-wrap:wrap;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px 14px}
+.dbox.wide{width:min(1100px,100%)}.pzoom{overflow:auto;max-height:62vh;background:#fff;border:1px solid var(--line);border-radius:8px}.pzoom canvas{display:block;width:max(100%,900px);height:auto}
+@media(max-width:600px){.ptools #plMenu,.ptools #addPlan{padding:0 14px}.pcur img{width:48px}.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pview{position:relative;touch-action:pan-x pan-y;background:#E9EDF2;border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:min(74vh,820px);-webkit-overflow-scrolling:touch}
 .pview.placing{outline:3px dashed var(--y);outline-offset:-3px;cursor:crosshair}
 .pin-layer{position:relative;margin:0 auto;min-width:100%}
@@ -657,12 +678,11 @@ function curPlan(){let pl=S.plans.find(x=>x.id===S.planId);if(!pl&&S.plans.lengt
 function renderPlans(tb){
   const pl=curPlan();
   if(!pl&&isNU()){tb.innerHTML=`<div class="empty"><h2>Kein Plan vorhanden</h2><p>Deine Mängel findest du im Reiter „Mängel“.</p></div>`;return}
-  if(!pl){tb.innerHTML=`<div class="empty">${flagArt}<h2>Plan hochladen</h2><p>PDF (alle Seiten werden übernommen) oder Foto/Bild eines Grundrisses.</p><button class="btn y" id="addPlan">+ Plan hochladen</button></div>`;$('#addPlan').onclick=pickPlan;return}
-  tb.innerHTML=`<div class="chips scroll">${S.plans.map(x=>`<button class="chip ${x.id===pl.id?'on':''}" data-pl="${esc(x.id)}">${esc(x.name)} <small>(${S.defects.filter(d=>d.planId===x.id).length})</small></button>`).join('')}${isNU()?'':'<button class="chip add" id="addPlan">+ Plan</button>'}</div>
-  <div class="ptools"><button class="btn z" id="zOut" aria-label="Verkleinern">−</button><span class="zl" id="zl">${Math.round(S.zoom*100)}%</span><button class="btn z" id="zIn" aria-label="Vergrößern">+</button>${isNU()?'':'<button class="btn" id="plMenu">Plan …</button>'}<span class="sp"></span>${isNU()?'':`<button class="btn y ${S.placing?'on':''}" id="place">${S.placing?'Auf Plan tippen … (Abbrechen)':'+ Mangel setzen'}</button>`}</div>
+  if(!pl){tb.innerHTML=`<div class="empty">${flagArt}<h2>Plan hochladen</h2><p>PDF (die benötigten Seiten wählst du danach aus) oder Foto/Bild eines Grundrisses.</p><button class="btn y" id="addPlan">+ Plan hochladen</button></div>`;$('#addPlan').onclick=pickPlan;return}
+  tb.innerHTML=planBar(pl)+`<div class="ptools"><button class="btn z" id="zOut" aria-label="Verkleinern">−</button><span class="zl" id="zl">${Math.round(S.zoom*100)}%</span><button class="btn z" id="zIn" aria-label="Vergrößern">+</button>${isNU()?'':'<button class="btn" id="plMenu">Plan …</button><button class="btn" id="addPlan">+ Plan</button>'}<span class="sp"></span>${isNU()?'':`<button class="btn y ${S.placing?'on':''}" id="place">${S.placing?'Auf Plan tippen … (Abbrechen)':'+ Mangel setzen'}</button>`}</div>
   <div class="pview ${S.placing?'placing':''}" id="pv"><div class="pin-layer" id="pl" style="width:${S.zoom*100}%"><img id="pimg" src="${esc(blobUrl(pl.assetId))}" alt="${esc(pl.name)}" draggable="false"></div></div>
   <p class="hint">${isNU()?'Pins antippen, um deine Mängel zu öffnen.':'Tippe auf „+ Mangel setzen“ und dann auf die Stelle im Plan. Pins antippen zum Bearbeiten.'} Zoomen mit zwei Fingern oder mit + / −.</p>`;
-  tb.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{S.planId=b.dataset.pl;S.zoom=1;renderPlans(tb)});
+  planBarWire(tb,pl);
   if($('#addPlan'))$('#addPlan').onclick=pickPlan;
   $('#zIn').onclick=()=>zoom(1.5);$('#zOut').onclick=()=>zoom(1/1.5);
   if($('#place'))$('#place').onclick=()=>setPlacing(S.placing?null:{});
@@ -685,31 +705,93 @@ function pinchWire(pv){let g=null;const dist=t=>Math.hypot(t[0].clientX-t[1].cli
   pv.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoomAt(S.zoom*Math.exp(-e.deltaY/200),e.clientX,e.clientY)},{passive:false})}
 function renderPins(){const L=$('#pl');if(!L)return;L.querySelectorAll('.pin').forEach(x=>x.remove());const pl=curPlan();if(!pl)return;
   S.defects.filter(d=>d.planId===pl.id&&d.x!=null).forEach(d=>{const b=document.createElement('button');b.className='pin s-'+(d.status||'offen');b.style.left=d.x*100+'%';b.style.top=d.y*100+'%';b.dataset.d=d.id;b.title=d.titel||'';const s=document.createElement('span');s.textContent=d.nr;b.appendChild(s);L.appendChild(b)});
-  document.querySelectorAll('[data-pl] small').forEach(sm=>{const id=sm.parentElement.dataset.pl;sm.textContent='('+S.defects.filter(d=>d.planId===id).length+')'})}
+  const n=$('#plCnt');if(n)n.textContent=cntTxt(planCnt(pl.id))}
 async function onPlanClick(e){
   const pin=e.target.closest('.pin');
   if(pin&&!S.placing){openDefect(pin.dataset.d);return}
   if(!S.placing)return;
   const img=$('#pimg');const r=img.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<0||x>1||y<0||y>1)return;
   const pl=curPlan();const pc=S.placing;setPlacing(null);
-  if(pc.id){saveDefect(pc.id,{x,y,planId:pl.id},true);syncCounts();openDefect(pc.id);return}
+  if(pc.id){await saveDefect(pc.id,{x,y,planId:pl.id},true);syncCounts();openDefect(pc.id);return}
   newDefect({planId:pl.id,x,y});
 }
 function pickPlan(){const i=$('#fPlan');i.value='';i.onchange=()=>i.files[0]&&addPlanFile(i.files[0]);i.click()}
+/* ----- Planauswahl: Pläne aus einer PDF bilden eine Planmappe ----- */
+const PG_RE=/^(.*) – S\. (\d+)$/;
+const thumbUrl=id=>{const u=blobUrl(id);return u.startsWith('/blob/')?u+'?klein=1':u};
+const planCnt=id=>{const L=S.defects.filter(d=>d.planId===id);return {t:L.length,o:L.filter(d=>d.status!=='abgenommen').length}};
+const cntTxt=c=>c.t?`${c.t} ${c.t===1?'Mangel':'Mängel'}${c.o&&c.o<c.t?`, ${c.o} nicht abgenommen`:c.o?'':', alle abgenommen'}`:'keine Mängel';
+/* Ältere Pläne haben kein Feld „dok“: Seiten einer PDF wurden dort im Millisekundenabstand angelegt */
+function planGroups(){const G=[];let last=null;
+  for(const p of S.plans){const m=PG_RE.exec(p.name||'');let g;
+    if(p.dokId)g=G.find(x=>x.key==='d'+p.dokId);
+    else if(last&&!last.p.dokId&&(p.created||0)-(last.p.created||0)<=60)g=last.g;
+    if(!g){g={key:p.dokId?'d'+p.dokId:'a'+p.id,name:p.dok||'',created:p.created,plans:[]};G.push(g)}
+    if(!g.name&&m)g.name=m[1];
+    g.plans.push(p);last={p,g}}
+  const multi=G.filter(g=>g.plans.length>1||g.plans[0].dokId),single=G.filter(g=>!multi.includes(g)).flatMap(g=>g.plans);
+  multi.forEach(g=>{if(!g.name)g.name='Planmappe vom '+fmtD(ymd(new Date(g.created||0)))});
+  if(single.length)multi.push({key:'einzeln',name:multi.length?'Einzelne Pläne':'Pläne',plans:single});
+  return multi}
+/* in der Mappe reicht „Seite 3“, der Dateiname steht in der Überschrift */
+const planShort=(p,g)=>{const m=PG_RE.exec(p.name||'');return m&&g&&g.key!=='einzeln'&&m[1]===g.name?'Seite '+m[2]:p.name||'(ohne Namen)'};
+function planBar(pl){const G=planGroups(),g=G.find(x=>x.plans.includes(pl)),L=G.flatMap(x=>x.plans),i=L.indexOf(pl),n=L.length;
+  return `<div class="pbar">${n>1?`<button class="btn z" id="plPrev" aria-label="Vorheriger Plan" ${i?'':'disabled'}>‹</button>`:''}<button class="pcur" id="plPick" aria-haspopup="dialog"><img src="${esc(thumbUrl(pl.assetId))}" alt=""><span><b>${esc(planShort(pl,g))}</b><small>Plan ${i+1} von ${n} · <span id="plCnt">${cntTxt(planCnt(pl.id))}</span></small>${g.key!=='einzeln'?`<small>${esc(g.name)}</small>`:''}</span><i aria-hidden="true">▾</i></button>${n>1?`<button class="btn z" id="plNext" aria-label="Nächster Plan" ${i<n-1?'':'disabled'}>›</button>`:''}</div>`}
+function planBarWire(tb,pl){const L=planGroups().flatMap(x=>x.plans),i=L.indexOf(pl);const go=p=>{if(!p)return;S.planId=p.id;S.zoom=1;renderPlans(tb)};
+  if($('#plPrev')){$('#plPrev').onclick=()=>go(L[i-1]);$('#plNext').onclick=()=>go(L[i+1])}
+  $('#plPick').onclick=planPick}
+function planPick(){
+  let q='',nurM=false;const cur=curPlan(),open={};planGroups().forEach(g=>open[g.key]=S.plans.length<=12||g.plans.includes(cur));
+  openSheet(`<div class="sh"><h2>Plan auswählen</h2><button class="btn" id="ppX">Schließen</button></div><div class="sb"><div class="pfl"><input id="ppQ" type="search" placeholder="Plan suchen, z. B. Erdgeschoss" aria-label="Plan suchen"><button class="chip" id="ppM" aria-pressed="false">Nur mit Mängeln</button></div><div id="ppL"></div></div>`);
+  S.sheetClose=closeSheet;$('#ppX').onclick=closeSheet;
+  const draw=()=>{const box=$('#ppL');if(!box)return;const ql=q.trim().toLowerCase();
+    box.innerHTML=planGroups().map(g=>{const L=g.plans.filter(p=>(!ql||(p.name+' '+g.name).toLowerCase().includes(ql))&&(!nurM||planCnt(p.id).t));if(!L.length)return '';
+      return `<details class="pg" data-g="${esc(g.key)}" ${ql||nurM||open[g.key]?'open':''}><summary><b>${esc(g.name)}</b><small>${L.length===g.plans.length?L.length:L.length+' von '+g.plans.length} ${g.plans.length===1?'Plan':'Pläne'}</small></summary><div class="pgrid">${L.map(p=>`<div class="pcard ${p.id===S.planId?'on':''}"><button data-pp="${esc(p.id)}" ${p.id===S.planId?'aria-current="true"':''}><img loading="lazy" src="${esc(thumbUrl(p.assetId))}" alt=""><b>${esc(planShort(p,g))}</b><small>${cntTxt(planCnt(p.id))}</small></button>${roGuardQuiet()?'':`<button class="ren" data-pr="${esc(p.id)}" aria-label="${esc(planShort(p,g))} umbenennen">✎</button>`}</div>`).join('')}</div></details>`}).join('')||'<p class="hint">Kein passender Plan gefunden.</p>';
+    box.querySelectorAll('details').forEach(d=>d.ontoggle=()=>{if(!q.trim()&&!nurM)open[d.dataset.g]=d.open});
+    box.querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>{S.planId=b.dataset.pp;S.zoom=1;closeSheet();renderTab()});
+    box.querySelectorAll('[data-pr]').forEach(b=>b.onclick=async()=>{const p=S.plans.find(x=>x.id===b.dataset.pr);if(!p)return;const n=await askText('Planname',p.name);if(!n||n===p.name)return;try{await colPl().doc(p.id).update({name:n});draw()}catch(e){toast(errMsg(e))}})};
+  $('#ppQ').oninput=e=>{q=e.target.value;draw()};
+  $('#ppM').onclick=e=>{nurM=!nurM;e.currentTarget.classList.toggle('on',nurM);e.currentTarget.setAttribute('aria-pressed',nurM);draw()};
+  draw();const on=$('#ppL .pcard.on');if(on)on.scrollIntoView({block:'center'})}
+
+/* ----- Upload ----- */
+async function pdfRender(pdf,i,max,cap){const pg=await pdf.getPage(i);const v1=pg.getViewport({scale:1});const vp=pg.getViewport({scale:Math.min(cap,max/Math.max(v1.width,v1.height))});const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;return {c,pg}}
+/* Namensvorschlag aus dem Text der PDF-Seite: größte Beschriftung, die nach einem Plantitel aussieht */
+const TITEL_RE=/grundriss|ansicht|schnitt|lageplan|freiflächen|dachaufsicht|tiefgarage|(erd|ober|unter|keller|dach|staffel)geschoss|(^|[\s.\d])(EG|OG|UG|KG|DG)($|[\s.,\d])/i;
+async function pdfTitle(pg){try{const t=await pg.getTextContent();let best='',h=0,mx=0;for(const it of t.items){const s=(it.str||'').replace(/\s+/g,' ').trim();if(s.length<2)continue;const z=Math.hypot(it.transform[2],it.transform[3]);if(z>mx)mx=z;if(s.length>60||!TITEL_RE.test(s)||/wohnung|whg|zimmer/i.test(s))continue;if(z>h+.01){h=z;best=s}}return h>=mx*.6?best:''}catch(e){return ''}}
+/* Seiten einer mehrseitigen PDF auswählen und benennen; liefert null bei Abbruch */
+function pickPages(pdf,base){return new Promise(res=>{
+  const n=pdf.numPages,sel=new Set(),names={},auto={},urls=[];let done=false;
+  openSheet(`<div class="sh"><h2>Seiten auswählen</h2><button class="btn" id="pdX">Abbrechen</button></div><div class="sb"><p class="hint" style="margin:0">Die PDF hat ${n} Seiten. Tippe die Seiten an, die du als Plan brauchst.</p><div class="f"><label for="pdD">Name der Planmappe</label><input id="pdD" value="${esc(base)}"></div><div class="loc"><button class="btn" id="pdA">Alle auswählen</button><button class="btn" id="pdN">Auswahl aufheben</button></div><div class="pgrid">${Array.from({length:n},(_,k)=>k+1).map(i=>`<div class="pcard sel" data-c="${i}"><button data-s="${i}" aria-pressed="false"><span class="pth">Vorschau …</span><b>Seite ${i}</b></button><button class="ren" data-z="${i}" aria-label="Seite ${i} groß ansehen">🔍</button><input data-n="${i}" placeholder="Name, z. B. Erdgeschoss" aria-label="Name für Seite ${i}"></div>`).join('')}</div></div><div class="foot pfoot"><span class="hint" id="pdC"></span><button class="btn y" id="pdOk"></button></div>`);
+  const sh=$('#sheet'),upd=()=>{sh.querySelectorAll('[data-c]').forEach(c=>{const on=sel.has(+c.dataset.c);c.classList.toggle('on',on);c.querySelector('[data-s]').setAttribute('aria-pressed',on)});$('#pdC').textContent=`${sel.size} von ${n} Seiten ausgewählt`;$('#pdOk').disabled=!sel.size;$('#pdOk').textContent=sel.size===1?'1 Plan übernehmen':sel.size?sel.size+' Pläne übernehmen':'Pläne übernehmen'};
+  const end=v=>{done=true;urls.forEach(u=>URL.revokeObjectURL(u));closeSheet();res(v)};
+  const cancel=async()=>{if(sel.size&&!await ask('Auswahl verwerfen? Es wird kein Plan hochgeladen.','Verwerfen',true))return;end(null)};
+  S.sheetClose=cancel;$('#pdX').onclick=cancel;
+  $('#pdA').onclick=()=>{for(let i=1;i<=n;i++)sel.add(i);upd()};$('#pdN').onclick=()=>{sel.clear();upd()};
+  sh.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const i=+b.dataset.s;sel.has(i)?sel.delete(i):sel.add(i);upd()});
+  sh.querySelectorAll('[data-n]').forEach(x=>x.oninput=()=>{const i=+x.dataset.n;names[i]=x.value;if(x.value.trim()&&!sel.has(i)){sel.add(i);upd()}});
+  sh.querySelectorAll('[data-z]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.z;const d=dlg(`<p><b>Seite ${i}</b></p><div class="pzoom"><p class="hint">Wird geladen …</p></div><div class="acts"><button class="btn y">Schließen</button></div>`);d.classList.add('wide');d.onclick=e=>{if(e.target.closest('.acts button')){d.classList.remove('wide');closeDlg()}};
+    try{const {c}=await pdfRender(pdf,i,2000,5);const z=d.querySelector('.pzoom');if(z)z.replaceChildren(c)}catch(e){const z=d.querySelector('.pzoom');if(z)z.textContent='Seite nicht darstellbar'}});
+  $('#pdOk').onclick=()=>{const dok=$('#pdD').value.trim()||base;const P=[...sel].sort((a,b)=>a-b).map(i=>({i,name:(names[i]??auto[i]??'').trim()}));
+    const c={};P.forEach(p=>{if(p.name)c[p.name]=(c[p.name]||0)+1});P.forEach(p=>{p.name=!p.name?`${dok} – S. ${p.i}`:c[p.name]>1?`${p.name} (Seite ${p.i})`:p.name});end({dok,pages:P})};
+  upd();
+  (async()=>{for(let i=1;i<=n&&!done;i++){const card=sh.querySelector(`[data-c="${i}"]`);try{const {c,pg}=await pdfRender(pdf,i,480,5);const b=await toBlob(c,'image/jpeg',.8);c.width=c.height=0;if(done)return;const u=URL.createObjectURL(b);urls.push(u);const im=new Image();im.alt='';im.src=u;card.querySelector('.pth').replaceWith(im);
+      auto[i]=await pdfTitle(pg);if(done)return;const x=card.querySelector('input');if(auto[i]&&names[i]===undefined&&!x.value)x.value=auto[i]}catch(e){if(done)return;const t=card.querySelector('.pth');if(t)t.textContent='keine Vorschau'}}})();
+})}
 async function addPlanFile(f){
-  const base=f.name.replace(/\.[^.]+$/,'')||'Plan';
+  const base=f.name.replace(/\.[^.]+$/,'')||'Plan';let first,k=0;const t0=Date.now();
+  const store=async(blob,v)=>{const id=await upload(blob);const ref=colPl().doc();await ref.set({...v,assetId:id,created:t0+k++});if(!first)first=ref.id};
   try{
     toast('Plan wird verarbeitet …',60000);
-    const pages=[];
     if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){
       await loadScript(PDFJS);await loadScript(PDFW);const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=PDFW;
-      const pdf=await lib.getDocument({data:await f.arrayBuffer()}).promise;const n=Math.min(pdf.numPages,30);
-      for(let i=1;i<=n;i++){toast(`PDF-Seite ${i} von ${n} wird gerendert …`,60000);const pg=await pdf.getPage(i);const v1=pg.getViewport({scale:1});const vp=pg.getViewport({scale:Math.min(5,3000/Math.max(v1.width,v1.height))});const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;pages.push({blob:await toBlob(c,'image/jpeg',.85),w:c.width,h:c.height,name:n>1?`${base} – S. ${i}`:base})}
-    }else{const bm=await fileToBitmap(f);const r=await downscale(bm,3000,.86);pages.push({...r,name:base})}
-    let first;const t0=Date.now();
-    for(let i=0;i<pages.length;i++){const pg=pages[i];toast(`Plan ${i+1} von ${pages.length} wird gespeichert …`,60000);const id=await upload(pg.blob);const ref=colPl().doc();await ref.set({name:pg.name,assetId:id,w:pg.w,h:pg.h,created:t0+i});if(!first)first=ref.id}
-    S.planId=first;S.zoom=1;toast(pages.length>1?`${pages.length} Pläne übernommen`:'Plan übernommen');if(S.tab==='plans')renderTab();
-  }catch(e){toast('Plan konnte nicht verarbeitet werden: '+(e.message||e.code||e),5000)}
+      const pdf=await lib.getDocument({data:await f.arrayBuffer()}).promise;const multi=pdf.numPages>1;let P=[{i:1,name:base}],extra={};
+      if(multi){$('#toast').classList.remove('show');const r=await pickPages(pdf,base);if(!r){pdf.destroy();return}P=r.pages;extra={dok:r.dok,dokId:t0}}
+      for(let j=0;j<P.length;j++){toast(P.length>1?`Plan ${j+1} von ${P.length} wird gespeichert …`:'Plan wird gespeichert …',60000);const {c}=await pdfRender(pdf,P[j].i,3000,5);const w=c.width,h=c.height,b=await toBlob(c,'image/jpeg',.85);c.width=c.height=0;await store(b,{name:P[j].name,w,h,...extra,...(multi?{seite:P[j].i}:{})})}
+      pdf.destroy();
+    }else{const bm=await fileToBitmap(f);const r=await downscale(bm,3000,.86);await store(r.blob,{name:base,w:r.w,h:r.h})}
+    S.planId=first;S.zoom=1;toast(k>1?`${k} Pläne übernommen`:'Plan übernommen');if(S.tab==='plans')renderTab();
+  }catch(e){toast((k?`Nur ${k} Pläne gespeichert, dann Fehler: `:'Plan konnte nicht verarbeitet werden: ')+(e.message||e.code||e),6000)}
 }
 function planMenu(pl){
   const sh=openSheet(`<div class="sh"><h2>${esc(pl.name)}</h2><button class="btn" id="pmX">Schließen</button></div><div class="sb"><button class="btn" id="pmR">Umbenennen</button><button class="btn red" id="pmD">Plan löschen</button><p class="hint">Mängel auf einem gelöschten Plan bleiben in der Liste erhalten, nur ohne Verortung.</p></div>`);
@@ -771,7 +853,7 @@ function openDefect(id,init){
   if($('#dSaveTpl'))$('#dSaveTpl').onclick=async()=>{if(!E.titel.trim()){toast('Bitte zuerst eine Kurzbezeichnung eingeben');return}if(!S.colT){toast('Speichern nicht möglich');return}try{await S.colT.doc().set({titel:E.titel.trim(),beschreibung:(E.beschreibung||'').trim(),gewerk:E.gewerk||'',typ:E.typ||'Mangel',created:Date.now()});toast('Als eigene Vorlage gespeichert')}catch(e){toast(errMsg(e))}};
   $('#dSt').onclick=e=>{const b=e.target.closest('[data-s]');if(!b||b.disabled)return;E.status=b.dataset.s;$('#dSt').querySelectorAll('button').forEach(x=>x.className=x===b?'on s-'+x.dataset.s:'');saveDefect(id,{status:E.status,statusAt:Date.now()},true)};
   if($('#dShow'))$('#dShow').onclick=async()=>{await close();S.tab='plans';S.planId=E.planId;renderProject();setTimeout(()=>{const p=document.querySelector(`.pin[data-d="${CSS.escape(id)}"]`);if(p){p.classList.add('sel');p.scrollIntoView({block:'center',inline:'center'})}},250)};
-  if($('#dMove'))$('#dMove').onclick=async()=>{await flushDefect(id);closeSheet();S.tab='plans';if(E.planId)S.planId=E.planId;renderProject();setPlacing({id})};
+  if($('#dMove'))$('#dMove').onclick=async()=>{await flushDefect(id);closeSheet();S.tab='plans';if(E.planId)S.planId=E.planId;renderProject();setPlacing({id});if(!E.planId&&S.plans.length>1)planPick()};
   if($('#dDel'))$('#dDel').onclick=async()=>{if(!await ask(`Mangel #${E.nr} mit Fotos löschen?`,'Löschen',true))return;clearTimeout(tmr[id]);delete pend[id];await chains[id];E.photos.forEach(dropAsset);colD().doc(id).delete().then(syncCounts).catch(e=>toast(errMsg(e)));closeSheet()};
   const renderPh=()=>{const box=$('#dPh');if(!box)return;box.innerHTML=E.photos.map((p,i)=>`<div class="ph"><img src="${esc(blobUrl(p))}" alt="Foto ${i+1}" loading="lazy"><button class="open" data-o="${i}" aria-label="Foto ${i+1} markieren"></button>${isNU()?'':`<button class="x" data-x="${i}" aria-label="Foto entfernen">✕</button>`}</div>`).join('')+`<button class="ph add" id="phAdd">+ Foto</button>`;
     $('#phAdd').onclick=()=>{const i=$('#fPhoto');i.value='';i.onchange=async()=>{const fs=[...i.files];for(let k=0;k<fs.length;k++){try{toast(`Foto ${k+1} von ${fs.length} wird hochgeladen …`,60000);const bm=await fileToBitmap(fs[k]);const r=await downscale(bm,1800,.82);const aid=await upload(r.blob);E.photos=[...E.photos,aid];saveDefect(id,{photos:E.photos},true);renderPh()}catch(e){toast('Foto fehlgeschlagen: '+(e.message||e.code||e),5000)}}toast('Gespeichert',1200)};i.click()};

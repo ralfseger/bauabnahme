@@ -117,7 +117,9 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .dbox.wide{width:min(1100px,100%)}.pzoom{overflow:auto;max-height:62vh;background:#fff;border:1px solid var(--line);border-radius:8px}.pzoom canvas{display:block;width:max(100%,900px);height:auto}
 @media(max-width:600px){.ptools #plMenu,.ptools #addPlan{padding:0 14px}.pcur img{width:48px}.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pview{position:relative;touch-action:pan-x pan-y;background:#E9EDF2;border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:min(74vh,820px);-webkit-overflow-scrolling:touch}
+.pc-only{display:none}@media(hover:hover) and (pointer:fine){.pview{cursor:grab}.pc-only{display:inline}}
 .pview.placing{outline:3px dashed var(--y);outline-offset:-3px;cursor:crosshair}
+.pview.zieht,.pview.zieht *{cursor:grabbing!important}
 .pin-layer{position:relative;margin:0 auto;min-width:100%}
 .pin-layer img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none;background:#fff}
 .pin{position:absolute;width:34px;height:34px;margin:-34px 0 0 -17px;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);transform-origin:50% 50%;color:#fff;font-size:13px;font-weight:800;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.4);display:grid;place-items:center}
@@ -685,14 +687,14 @@ function renderPlans(tb){
   if(!pl){tb.innerHTML=`<div class="empty">${flagArt}<h2>Plan hochladen</h2><p>PDF (die benötigten Seiten wählst du danach aus) oder Foto/Bild eines Grundrisses.</p><button class="btn y" id="addPlan">+ Plan hochladen</button></div>`;$('#addPlan').onclick=pickPlan;return}
   tb.innerHTML=planBar(pl)+`<div class="ptools"><button class="btn z" id="zOut" aria-label="Verkleinern">−</button><span class="zl" id="zl">${Math.round(S.zoom*100)}%</span><button class="btn z" id="zIn" aria-label="Vergrößern">+</button>${isNU()?'':'<button class="btn" id="plMenu">Plan …</button><button class="btn" id="addPlan">+ Plan</button>'}<span class="sp"></span>${isNU()?'':`<button class="btn y ${S.placing?'on':''}" id="place">${S.placing?'Auf Plan tippen … (Abbrechen)':'+ Mangel setzen'}</button>`}</div>
   <div class="pview ${S.placing?'placing':''}" id="pv"><div class="pin-layer" id="pl" style="width:${S.zoom*100}%"><img id="pimg" src="${esc(blobUrl(pl.assetId))}" alt="${esc(pl.name)}" draggable="false"></div></div>
-  <p class="hint">${isNU()?'Pins antippen, um deine Mängel zu öffnen.':'Tippe auf „+ Mangel setzen“ und dann auf die Stelle im Plan. Pins antippen zum Bearbeiten.'} Zoomen mit zwei Fingern oder mit + / −.</p>`;
+  <p class="hint">${isNU()?'Pins antippen, um deine Mängel zu öffnen.':'Tippe auf „+ Mangel setzen“ und dann auf die Stelle im Plan. Pins antippen zum Bearbeiten.'} Zoomen mit zwei Fingern oder mit + / −.<span class="pc-only"> Am PC: Plan mit gedrückter Maustaste verschieben, mit Strg + Mausrad zoomen.</span></p>`;
   planBarWire(tb,pl);
   if($('#addPlan'))$('#addPlan').onclick=pickPlan;
   $('#zIn').onclick=()=>zoom(1.5);$('#zOut').onclick=()=>zoom(1/1.5);
   if($('#place'))$('#place').onclick=()=>setPlacing(S.placing?null:{});
   if($('#plMenu'))$('#plMenu').onclick=()=>planMenu(pl);
   $('#pl').addEventListener('click',onPlanClick);
-  pinchWire($('#pv'));
+  pinchWire($('#pv'));dragWire($('#pv'));
   renderPins();
 }
 function setPlacing(v){S.placing=v;const b=$('#place');if(!b)return;b.classList.toggle('on',!!v);b.textContent=v?'Auf Plan tippen … (Abbrechen)':'+ Mangel setzen';$('#pv').classList.toggle('placing',!!v);if(v)toast(v.id?'Neue Position auf dem Plan antippen':'Stelle des Mangels auf dem Plan antippen')}
@@ -707,6 +709,16 @@ function pinchWire(pv){let g=null;const dist=t=>Math.hypot(t[0].clientX-t[1].cli
   /* iPhone/iPad-Safari: Gesten-Ereignisse abfangen, damit nicht die ganze Seite zoomt */
   ['gesturestart','gesturechange'].forEach(t=>pv.addEventListener(t,e=>e.preventDefault(),{passive:false}));
   pv.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoomAt(S.zoom*Math.exp(-e.deltaY/200),e.clientX,e.clientY)},{passive:false})}
+/* Maus: Plan mit gedrückter Taste verschieben. Erst ab 5 px gilt es als Ziehen, sonst bleibt es ein Klick (Pin öffnen, Mangel setzen). Touch scrollt wie bisher selbst. */
+function dragWire(pv){let zog=false;
+  pv.addEventListener('pointerdown',e=>{zog=false;if(e.pointerType!=='mouse'||e.button!==0)return;
+    const r=pv.getBoundingClientRect();if(e.clientX>r.left+pv.clientLeft+pv.clientWidth||e.clientY>r.top+pv.clientTop+pv.clientHeight)return; /* Bildlaufleiste */
+    const x=e.clientX,y=e.clientY,l=pv.scrollLeft,t=pv.scrollTop;
+    const mv=m=>{if(!(m.buttons&1)){end();return}if(!zog&&Math.hypot(m.clientX-x,m.clientY-y)<5)return;zog=true;pv.classList.add('zieht');pv.scrollLeft=l-(m.clientX-x);pv.scrollTop=t-(m.clientY-y)};
+    const end=()=>{pv.classList.remove('zieht');removeEventListener('pointermove',mv);removeEventListener('pointerup',end);removeEventListener('pointercancel',end)};
+    addEventListener('pointermove',mv);addEventListener('pointerup',end);addEventListener('pointercancel',end)});
+  pv.addEventListener('click',e=>{if(zog){zog=false;e.stopPropagation();e.preventDefault()}},true);
+  pv.addEventListener('dragstart',e=>e.preventDefault())}
 function renderPins(){const L=$('#pl');if(!L)return;L.querySelectorAll('.pin').forEach(x=>x.remove());const pl=curPlan();if(!pl)return;
   S.defects.filter(d=>d.planId===pl.id&&d.x!=null).forEach(d=>{const b=document.createElement('button');b.className='pin s-'+(d.status||'offen');b.style.left=d.x*100+'%';b.style.top=d.y*100+'%';b.dataset.d=d.id;b.title=d.titel||'';const s=document.createElement('span');s.textContent=d.nr;b.appendChild(s);L.appendChild(b)});
   const n=$('#plCnt');if(n)n.textContent=cntTxt(planCnt(pl.id))}

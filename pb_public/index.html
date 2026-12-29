@@ -563,6 +563,7 @@ function objRoom(i,vor){const o=objOf();const last=vor?{...(vor.x||{}),g:vor.g}:
   const E=[...new Set(o.raeume.map(x=>x.e).filter(Boolean))],G=[...new Set(['KG','EG','1. OG','2. OG','DG',...o.raeume.map(x=>x.g).filter(Boolean)])].sort(gCmp);
   const b=dlg(`<p><b>${i==null?'Neuer Raum':'Raum bearbeiten'}</b></p>
    <div class="two"><div class="f"><label for="orE">Einheit</label><input id="orE" list="orEl" value="${esc(r.e)}"><datalist id="orEl">${[...E,'Allgemein'].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div class="f"><label for="orG">Geschoss</label><input id="orG" list="orGl" value="${esc(r.g||'')}"><datalist id="orGl">${G.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div></div>
+   <p class="hint">Kürzel: WE für Wohneinheiten, GE für Gewerbeeinheiten, z. B. „H3 GE 01“.</p>
    <div class="f"><label for="orR">Raum</label><input id="orR" value="${esc(r.r||'')}" placeholder="z. B. Wohnen/Essen"></div>
    <div class="two"><div class="f"><label for="orA">Art</label><select id="orA">${OART.map(([a])=>`<option ${r.a===a?'selected':''}>${a}</option>`).join('')}</select></div><div class="f"><label for="orF">Fläche (m²)</label><input id="orF" inputmode="decimal" value="${fNum(r.f)}"></div></div>
    <div class="f"><label for="orH">Hinweis</label><input id="orH" value="${esc(r.h||'')}"></div>
@@ -621,20 +622,30 @@ function objGutachten(box,o,ro){const x=o.expose,U=oUnits(o);const wfA=U.reduce(
   $('#exKA').onclick=()=>{const n=objOf();set('kz',[...(n.expose.kz||[]),{l:'',v:''}]);objGutachten(box,objOf(),ro)};
   if($('#exDel'))$('#exDel').onclick=async()=>{if(!await ask('Wertgutachten entfernen?','Entfernen',true))return;const old=x.datei;const n=objOf();n.expose={...n.expose,datei:null,dateiName:null};await objPut(n);dropAsset(old);objGutachten(box,objOf(),ro)};
   $('#exF').onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('Datei wird hochgeladen …',20000);try{const old=x.datei;const id=await upload(f);const n=objOf();n.expose={...n.expose,datei:id,dateiName:f.name};await objPut(n);dropAsset(old);toast('Wertgutachten gespeichert');objGutachten(box,objOf(),ro)}catch(err){toast(errMsg(err))}}}
+/* Art der Einheit aus dem Kürzel im Namen („H3 WE 01“, „H3 SP-TG 59“); ohne Kürzel aus dem Wort, sonst gilt eine Einheit aus dem Flächenaufmaß als Wohneinheit */
+const EART=[['WE','Wohneinheit','Wohneinheiten'],['GE','Gewerbeeinheit','Gewerbeeinheiten'],['SP-TG','Stellplatz Tiefgarage','Stellplätze Tiefgarage'],['SP-CP','Stellplatz Carport','Stellplätze Carport'],['SP','Stellplatz außen','Stellplätze außen'],['','Sonstige','Sonstige']];
+const oArt=r=>{const e=String(r.e||''),k=/(?:^|[\s\-_.])(WE|GE|SP[\s-]?TG|SP[\s-]?CP|SP)(?=$|[\s\-_.\d])/i.exec(e);
+  if(k)return k[1].toUpperCase().replace(/^SP[\s-]?(TG|CP)$/,'SP-$1');
+  return /garage/i.test(e)?'SP-TG':/carport|pergola/i.test(e)?'SP-CP':/stellpl|parkpl/i.test(e)?'SP':/gewerbe|laden|büro|praxis|gastro/i.test(e)?'GE':r.extra?'':'WE'};
+const oArtName=(k,n)=>{const a=EART.find(x=>x[0]===k);return a[n===1?1:2]+(k?` (${k})`:'')};
+const oArten=L=>EART.map(a=>[a[0],L.filter(r=>oArt(r)===a[0])]).filter(x=>x[1].length);
+const H_VOR=/^\s*(?:H|Haus)\s*\d+\s?[a-z]?(?![a-z0-9])/i;
 /* Liste aller Einheiten mit Reitern Haus/Geschoss, für Vermietung und Verkaufspreise. sumRow(Klasse, Name als HTML, Einheiten) und unitRow(Einheit, mitReitern) liefern Tabellenzeilen */
-function oEinheiten(R0,sumRow,unitRow){const R=R0.map(r=>({...r,G:r.g||MEXTRA}));
+function oEinheiten(R0,sumRow,unitRow,spalten){const R=R0.map(r=>({...r,G:/^SP/.test(oArt(r))?MEXTRA:r.g||MWEIT}));
   const HS=oHaeuser({raeume:R}),multi=HS.length>1,tabs=multi||R.length>12,F=tabs?oWahl(HS,multi):{h:null,g:ALLE};
   const ges=tabs&&multi&&F.h===ALLE,RH=R.filter(r=>!multi||F.h===ALLE||oHaus(r)===F.h);
-  const geo=[...new Set(RH.map(r=>r.G))].sort((a,b)=>(a===MEXTRA)-(b===MEXTRA)||gCmp(a,b));if(ges||!geo.includes(F.g))F.g=ALLE;const ueb=tabs&&F.g===ALLE;
-  const xName=/stellpl|garage|carport|parkpl/i,gName=g=>g!==MEXTRA?g:RH.filter(r=>r.G===MEXTRA).every(r=>xName.test(r.e))?'Stellplätze':'Weitere';
+  const gX=g=>g===MEXTRA?1:g===MWEIT?2:0,geo=[...new Set(RH.map(r=>r.G))].sort((a,b)=>gX(a)-gX(b)||gCmp(a,b));if(ges||!geo.includes(F.g))F.g=ALLE;const ueb=tabs&&F.g===ALLE;
+  const gName=g=>g===MEXTRA?'Stellplätze':g===MWEIT?'Weitere':g;
+  /* Zeilen nach Art gruppiert; reine Wohngeschosse bleiben ohne Zwischenüberschrift */
+  const nachArt=(L,t)=>{const A=oArten(L);return A.length===1&&(A[0][0]==='WE'||!t)?A[0][1].map(r=>unitRow(r,t)).join(''):A.map(([k,X])=>`<tr class="grp"><td colspan="${spalten}">${esc(oArtName(k,2))}</td></tr>${X.map(r=>unitRow(r,t)).join('')}${A.length>1?sumRow('sub',esc('Summe '+(k||'Sonstige')),X):''}`).join('')};
   const link=(attr,name,L)=>sumRow('ueb',`<button class="ulink" ${attr}>${esc(name)}</button> <small class="hint">${L.length} ${L.length===1?'Einheit':'Einheiten'}</small>`,L);
   const RG=RH.filter(r=>r.G===F.g),hSum=multi?sumRow('sum',esc('Summe '+oHName(F.h)),RH):'';
-  const body=!tabs?R.map(r=>unitRow(r,false)).join(''):ges?HS.map((h,i)=>[h,i,R.filter(r=>oHaus(r)===h)]).filter(x=>x[2].length).map(([h,i,L])=>link(`data-fh="${i}"`,oHName(h),L)).join('')
-    :ueb?geo.map((g,i)=>link(`data-fg="${i}"`,gName(g),RH.filter(r=>r.G===g))).join('')+hSum:RG.map(r=>unitRow(r,true)).join('')+sumRow('sub',esc('Summe '+gName(F.g)),RG)+hSum;
-  return {multi,leiste:tabs?oLeiste(HS,multi,F,geo,gName):'',zeilen:body+sumRow('sum'+(multi?' ges':''),multi?'Gesamtsumme':'Summe',R),
+  const body=!tabs?nachArt(R,false):ges?HS.map((h,i)=>[h,i,R.filter(r=>oHaus(r)===h)]).filter(x=>x[2].length).map(([h,i,L])=>link(`data-fh="${i}"`,oHName(h),L)).join('')
+    :ueb?geo.map((g,i)=>link(`data-fg="${i}"`,gName(g),RH.filter(r=>r.G===g))).join('')+hSum:nachArt(RG,true)+sumRow('sub',esc('Summe '+gName(F.g)),RG)+hSum;
+  return {multi,RH,umfang:!multi||F.h===ALLE?'':oHName(F.h),leiste:tabs?oLeiste(HS,multi,F,geo,gName):'',zeilen:body+sumRow('sum'+(multi?' ges':''),multi?'Gesamtsumme':'Summe',R),
     tipp:was=>ueb?`Oben ${ges?'ein Haus und ':''}ein Geschoss wählen, dann die Zeile antippen, um ${was} einzutragen.`:`Zeile antippen, um ${was} einzutragen.`,
-    /* Namensanfang für neue Einheiten, z. B. „H3 “ */
-    vor:multi&&F.h&&F.h!==ALLE?((RH[0]||{}).e||'').match(/^\s*(?:H|Haus)\s*\d+\s?[a-z]?(?![a-z0-9])/i)[0].trim()+' ':'',
+    /* Haus für neue Einheiten, z. B. „H3“ */
+    vor:multi&&F.h!==ALLE?((H_VOR.exec((RH[0]||{}).e||'')||[''])[0]).trim():null,
     wire:(box,neu)=>{if(tabs)oReiterWire(box,HS,F,geo,neu)}}}
 /* ---- Exposé: Verkaufsunterlagen, Verkaufspreise, Makler ---- */
 const VST=[['frei','frei'],['reserviert','reserviert'],['verkauft','verkauft']];
@@ -643,7 +654,7 @@ function objExpose(box,o,ro){const x=o.verkauf,R=objMieteRows(o),mk=x.makler,sum
   const sumOf=L=>{const t={p:0,pw:0,mw:0,wf:0,s:{}};L.forEach(r=>{const p=x.preise[r.e]||{},v=Number(p.preis)||0;t.p+=v;t.wf+=r.wf||0;if(v&&r.wf){t.pw+=v;t.mw+=r.wf}if(p.status)t.s[p.status]=(t.s[p.status]||0)+1});return t};
   const sumRow=(cls,name,L)=>{const t=sumOf(L);return `<tr class="${cls}"><td>${name}</td><td>${t.wf?m2(t.wf):'–'}</td><td>${t.p?eur(t.p):'–'}</td><td>${t.mw?eur2(t.pw/t.mw):'–'}</td><td style="text-align:left" colspan="2">${VST.filter(s=>t.s[s[0]]).map(s=>t.s[s[0]]+' '+s[1]).join(' · ')}</td></tr>`};
   const unitRow=(r,tabs)=>{const p=x.preise[r.e]||{};return `<tr ${ro?'':`data-ve="${esc(r.e)}" style="cursor:pointer"`}><td><b>${esc(r.e)}</b>${r.g&&!tabs?`<br><small class="hint">${esc(r.g)}</small>`:''}</td><td>${r.wf?m2(r.wf):'–'}</td><td>${eur(p.preis)}</td><td>${p.preis&&r.wf?eur2(p.preis/r.wf):'–'}</td><td style="text-align:left">${esc((VST.find(s=>s[0]===p.status)||[])[1]||'')}</td><td style="text-align:left">${esc(p.notiz||'')}</td></tr>`};
-  const E=oEinheiten(R,sumRow,unitRow),{pw:sP,mw:sWF}=sumOf(R);
+  const E=oEinheiten(R,sumRow,unitRow,6),{pw:sP,mw:sWF}=sumOf(R);
   const wfA=R.reduce((a,r)=>a+(r.wf||0),0),ges=x.gesamt!=null?x.gesamt:(sum||null);
   const ppm=x.gesamt!=null?(wfA?x.gesamt/wfA:null):(sWF?sP/sWF:null);
   const tel=String(mk.telefon||'').replace(/[^\d+]/g,'');
@@ -692,30 +703,47 @@ function objVkPreis(e){const p=objOf().verkauf.preise[e]||{};
     const n=objOf();n.verkauf={...n.verkauf,preise:{...n.verkauf.preise,[e]:{preis:v,status:$('#vpS').value,notiz:$('#vpN').value.trim()}}};closeDlg();objSave(n)}}
 /* ---- Vermietung ---- */
 const MST=[['vermietet','vermietet'],['leer','Leerstand'],['reserviert','reserviert'],['eigen','Eigennutzung']];
-/* Einheiten ohne Geschoss (Stellplätze u. Ä.) bekommen einen eigenen Reiter */
-const MEXTRA='+';
+/* eigene Reiter für Stellplätze und für übrige Einheiten ohne Geschoss */
+const MEXTRA='+',MWEIT='++';
 const objMieteRows=o=>{const U=oUnits(o);return [...U.map(u=>({e:u.e,g:u.g,wf:u.wf+u.bt})),...o.mieteExtra.filter(e=>!U.some(u=>u.e===e)).map(e=>({e,g:'',wf:null,extra:true}))]};
 const objSollJahr=o=>objMieteRows(o).reduce((a,r)=>a+(Number((o.miete[r.e]||{}).kalt)||0),0)*12;
-async function objEinheitNeu(vor=''){const v=await askText('Name der Einheit (z. B. Stellplatz 1)',vor);if(!v||!v.trim()||v.trim()===vor.trim())return;const n=objOf();if(objMieteRows(n).some(r=>r.e===v.trim())){toast('Diese Einheit gibt es schon');return}n.mieteExtra=[...n.mieteExtra,v.trim()];if(S.oFl&&S.oFl.pid===S.pid){const h=oHaus({e:v});if(S.oFl.h!==ALLE&&S.oFl.h!==null)S.oFl.h=h;S.oFl.g=MEXTRA}objSave(n)}
+/* Neue Einheit: Name entsteht aus Haus, Kürzel der Art und Nummer */
+function objEinheitNeu(vor){const R=objMieteRows(objOf()),V=[...new Set(R.map(r=>((H_VOR.exec(r.e)||[''])[0]).trim()))].sort(deCmp),haus=V.some(Boolean);
+  const sel=(id,l,O,v)=>`<div class="f"><label for="${id}">${l}</label><select id="${id}">${O.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
+  const b=dlg(`<p><b>Neue Einheit</b></p>${sel('neA','Art',EART.filter(a=>a[0]).map(a=>[a[0],a[0]+' – '+a[1]]),'SP')}
+   <div class="two">${haus?sel('neH','Haus',V.map(v=>[v,v||'ohne Haus']),vor!=null?vor:V.find(Boolean)):''}${oFld('neN','Nummer','',false,{ph:'z. B. 67'})}</div>
+   <p class="hint" id="neV" aria-live="polite"></p>
+   <div class="acts"><button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Anlegen</button></div>`);
+  let selbst=false;const h=()=>haus?$('#neH').value:'',name=()=>[h(),$('#neA').value,$('#neN').value.trim()].filter(Boolean).join(' ');
+  /* Vorschlag: Stellplätze laufen im ganzen Projekt durch, Wohn- und Gewerbeeinheiten je Haus */
+  const frei=()=>{const a=$('#neA').value,sp=/^SP/.test(a);return String(R.filter(r=>sp?/^SP/.test(oArt(r)):oArt(r)===a&&((H_VOR.exec(r.e)||[''])[0]).trim()===h()).reduce((m,r)=>Math.max(m,Number((/(\d+)\D*$/.exec(r.e.replace(H_VOR,''))||[])[1])||0),0)+1).padStart(2,'0')};
+  const zeig=()=>{if(!selbst)$('#neN').value=frei();$('#neV').innerHTML=`Bezeichnung: <b>${esc(name())}</b>${/^SP/.test($('#neA').value)?'':'<br>Einheiten mit Fläche besser im Flächenaufmaß anlegen, dann stimmen Geschoss und Miete je m².'}`};
+  $('#neA').onchange=zeig;if(haus)$('#neH').onchange=zeig;$('#neN').oninput=()=>{selbst=true;zeig()};zeig();
+  b.onclick=ev=>{const x=ev.target.closest('[data-a]');if(!x)return;if(x.dataset.a==='0'){closeDlg();return}
+    if(!$('#neN').value.trim()){toast('Bitte eine Nummer eingeben');return}const v=name(),n=objOf();
+    if(objMieteRows(n).some(r=>deCmp(r.e,v)===0)){toast('Diese Einheit gibt es schon');return}
+    n.mieteExtra=[...n.mieteExtra,v];if(S.oFl&&S.oFl.pid===S.pid){if(S.oFl.h!==ALLE&&S.oFl.h!==null)S.oFl.h=oHaus({e:v});S.oFl.g=/^SP/.test($('#neA').value)?MEXTRA:MWEIT}closeDlg();objSave(n)}}
 function objMiete(box,o,ro){const R=objMieteRows(o);
   /* €/m² nur aus Einheiten mit Wohnfläche, sonst verfälschen Stellplatzmieten den Wert */
   const sumOf=L=>{const t={k:0,n:0,wf:0,kw:0,mw:0,v:0,l:0};L.forEach(r=>{const m=o.miete[r.e]||{},k=Number(m.kalt)||0;t.k+=k;t.n+=Number(m.nk)||0;t.wf+=r.wf||0;if(k&&r.wf){t.kw+=k;t.mw+=r.wf}if(m.status==='vermietet')t.v++;if(m.status==='leer')t.l++});return t};
   const sumRow=(cls,name,L)=>{const t=sumOf(L);return `<tr class="${cls}"><td>${name}</td><td></td><td style="text-align:left">${t.v} verm. · ${t.l} leer</td><td>${t.wf?m2(t.wf):'–'}</td><td>${t.k?eur2(t.k):'–'}</td><td>${t.mw?eur2(t.kw/t.mw):'–'}</td><td>${t.n?eur2(t.n):'–'}</td></tr>`};
   const unitRow=(r,tabs)=>{const m=o.miete[r.e]||{};const k=Number(m.kalt)||0;const st=(MST.find(s=>s[0]===m.status)||[])[1]||'';return `<tr ${ro?'':`data-me="${esc(r.e)}" style="cursor:pointer"`}><td><b>${esc(r.e)}</b>${r.g&&!tabs?`<br><small class="hint">${esc(r.g)}</small>`:''}</td><td style="text-align:left">${esc(m.mieter||'')}${m.beginn?`<br><small class="hint">seit ${esc(fmtD(m.beginn))}</small>`:''}</td><td style="text-align:left">${esc(st)}</td><td>${r.wf?m2(r.wf):'–'}</td><td>${k?eur2(k):'–'}</td><td>${k&&r.wf?eur2(k/r.wf):'–'}</td><td>${m.nk?eur2(m.nk):'–'}</td></tr>`};
-  const E=oEinheiten(R,sumRow,unitRow);
+  const E=oEinheiten(R,sumRow,unitRow,7);
+  const A=oArten(E.RH),artRow=(cls,name,L)=>{const t=sumOf(L);return `<tr class="${cls}"><td>${name}</td><td>${L.length}</td><td>${t.v}</td><td>${t.l}</td><td>${t.wf?m2(t.wf):'–'}</td><td>${t.k?eur2(t.k):'–'}</td><td>${t.mw?eur2(t.kw/t.mw):'–'}</td><td>${t.n?eur2(t.n):'–'}</td></tr>`};
   const T=sumOf(R),jeGes=E.multi?' · alle Häuser':'';
   box.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Mieter und Sollmiete</h3>${ro?'':'<button class="btn" id="mAdd">+ Einheit</button>'}</div>
-   ${E.leiste}${R.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Mieter</th><th>Status</th><th>Wohnfläche</th><th>Sollmiete kalt / Monat</th><th>€/m²</th><th>NK-Voraus­zahlung</th></tr></thead><tbody>
+   ${E.leiste}${R.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Mieter</th><th>Status</th><th>Fläche</th><th>Sollmiete kalt / Monat</th><th>€/m²</th><th>NK-Voraus­zahlung</th></tr></thead><tbody>
    ${E.zeilen}</tbody></table></div>
-   <div class="kpis"><div><small>Sollmiete kalt / Jahr${jeGes}</small><b>${eur(T.k*12)}</b></div><div><small>Ø Miete je m²${jeGes}</small><b>${T.mw?eur2(T.kw/T.mw):'–'}</b></div><div><small>Einheiten${jeGes}</small><b>${R.length}</b></div></div>
-   ${ro?'':`<p class="hint" style="margin:6px 2px 0">${E.tipp('Mieter und Sollmiete')} Einheiten kommen aus dem Flächenaufmaß; Stellplätze o. Ä. über „+ Einheit“.</p>`}`
-   :'<p class="hint">Noch keine Einheiten. Sie entstehen aus dem Flächenaufmaß; weitere (z. B. Stellplätze) über „+ Einheit“.</p>'}</div>`;
+   <div class="kpis"><div><small>Sollmiete kalt / Jahr${jeGes}</small><b>${eur(T.k*12)}</b></div>${(X=>X.length?X:[['WE',[]]])(oArten(R).filter(([k,L])=>sumOf(L).mw)).map(([k,L],i,X)=>{const t=sumOf(L);return `<div><small>Ø Miete je m²${X.length>1?' '+esc(oArtName(k,2)):''}${jeGes}</small><b>${t.mw?eur2(t.kw/t.mw):'–'}</b></div>`}).join('')}<div><small>Einheiten${jeGes}</small><b>${R.length}</b></div></div>
+   ${ro?'':`<p class="hint" style="margin:6px 2px 0">${E.tipp('Mieter und Sollmiete')} Wohn- und Gewerbeeinheiten kommen aus dem Flächenaufmaß, Stellplätze über „+ Einheit“. Das Kürzel im Namen bestimmt die Art.</p>`}`
+   :'<p class="hint">Noch keine Einheiten. Sie entstehen aus dem Flächenaufmaß; weitere (z. B. Stellplätze) über „+ Einheit“.</p>'}</div>${R.length?`
+   <div class="box"><h3>Nach Art der Einheit${E.umfang?' – '+esc(E.umfang):''}</h3><div style="overflow-x:auto"><table class="ot arten"><thead><tr><th>Art</th><th>Anzahl</th><th>vermietet</th><th>leer</th><th>Fläche</th><th>Sollmiete kalt / Monat</th><th>€/m²</th><th>NK-Voraus­zahlung</th></tr></thead><tbody>${A.map(([k,L])=>artRow('',`<b>${esc(oArtName(k,2))}</b>`,L)).join('')}${artRow('sum','Summe'+(E.umfang?' '+esc(E.umfang):''),E.RH)}</tbody></table></div></div>`:''}`;
   E.wire(box,()=>objMiete(box,objOf(),ro));
   if(ro)return;
   $('#mAdd').onclick=()=>objEinheitNeu(E.vor);
   box.querySelectorAll('[data-me]').forEach(tr=>tr.onclick=()=>objMieter(tr.dataset.me))}
 function objMieter(e){const o=objOf(),m=o.miete[e]||{},extra=o.mieteExtra.includes(e)&&!oUnits(o).some(u=>u.e===e);
-  const b=dlg(`<p><b>${esc(e)}</b></p>
+  const b=dlg(`<p><b>${esc(e)}</b> <small class="hint">${esc(oArtName(oArt({e,extra}),1))}</small></p>${extra?oFld('mmE','Bezeichnung',e,false)+'<p class="hint">Das Kürzel bestimmt die Art: SP-TG Tiefgarage, SP-CP Carport, SP außen, WE Wohnen, GE Gewerbe.</p>':''}
    <div class="two">${oFld('mmN','Mieter',m.mieter,false)}<div class="f"><label for="mmS">Status</label><select id="mmS"><option value="">–</option>${MST.map(([k,l])=>`<option value="${k}" ${m.status===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
    <div class="two">${oFld('mmB','Mietbeginn',m.beginn,false,{type:'date'})}${oFld('mmK','Sollmiete kalt / Monat (€)',fNum(m.kalt),false,{dec:1})}</div>
    <div class="two">${oFld('mmV','Nebenkostenvorauszahlung / Monat (€)',fNum(m.nk),false,{dec:1})}${oFld('mmO','Notiz',m.notiz,false)}</div>
@@ -723,7 +751,10 @@ function objMieter(e){const o=objOf(),m=o.miete[e]||{},extra=o.mieteExtra.includ
   b.onclick=async ev=>{const x=ev.target.closest('[data-a]');if(!x)return;if(x.dataset.a==='0'){closeDlg();return}const n=objOf();
     if(x.dataset.a==='d'){closeDlg();if(!await ask(`Einheit „${e}“ löschen?`,'Löschen',true))return;n.mieteExtra=n.mieteExtra.filter(y=>y!==e);delete n.miete[e];n.verkauf.preise={...n.verkauf.preise};delete n.verkauf.preise[e];objSave(n);return}
     const k=pNum($('#mmK').value),nk=pNum($('#mmV').value);if(Number.isNaN(k)||Number.isNaN(nk)){toast('Beträge bitte als Zahl, z. B. 850 oder 850,50');return}
-    n.miete={...n.miete,[e]:{mieter:$('#mmN').value.trim(),status:$('#mmS').value,beginn:$('#mmB').value||null,kalt:k,nk,notiz:$('#mmO').value.trim()}};closeDlg();objSave(n)}}
+    let z=e;if(extra){z=$('#mmE').value.trim().replace(/\s+/g,' ');if(!z){toast('Bitte eine Bezeichnung eingeben');return}
+      if(z!==e){if(objMieteRows(n).some(r=>r.e!==e&&deCmp(r.e,z)===0)){toast('Diese Einheit gibt es schon');return}
+        n.mieteExtra=n.mieteExtra.map(y=>y===e?z:y);n.miete={...n.miete};delete n.miete[e];const pr={...n.verkauf.preise};if(pr[e]){pr[z]=pr[e];delete pr[e]}n.verkauf={...n.verkauf,preise:pr}}}
+    n.miete={...n.miete,[z]:{mieter:$('#mmN').value.trim(),status:$('#mmS').value,beginn:$('#mmB').value||null,kalt:k,nk,notiz:$('#mmO').value.trim()}};closeDlg();objSave(n)}}
 /* ---- Werte ---- */
 function objWerte(box,o,ro){const w=o.werte,rows=[...(w.rows||[])].map((r,i)=>({...r,i})).sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')));
   const bmg=w.ahk!=null?(Number(w.ahk)||0)-(Number(w.boden)||0):null,afa=bmg!=null&&w.satz?bmg*w.satz/100:null;

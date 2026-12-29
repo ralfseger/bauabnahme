@@ -621,11 +621,29 @@ function objGutachten(box,o,ro){const x=o.expose,U=oUnits(o);const wfA=U.reduce(
   $('#exKA').onclick=()=>{const n=objOf();set('kz',[...(n.expose.kz||[]),{l:'',v:''}]);objGutachten(box,objOf(),ro)};
   if($('#exDel'))$('#exDel').onclick=async()=>{if(!await ask('Wertgutachten entfernen?','Entfernen',true))return;const old=x.datei;const n=objOf();n.expose={...n.expose,datei:null,dateiName:null};await objPut(n);dropAsset(old);objGutachten(box,objOf(),ro)};
   $('#exF').onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('Datei wird hochgeladen …',20000);try{const old=x.datei;const id=await upload(f);const n=objOf();n.expose={...n.expose,datei:id,dateiName:f.name};await objPut(n);dropAsset(old);toast('Wertgutachten gespeichert');objGutachten(box,objOf(),ro)}catch(err){toast(errMsg(err))}}}
+/* Liste aller Einheiten mit Reitern Haus/Geschoss, für Vermietung und Verkaufspreise. sumRow(Klasse, Name als HTML, Einheiten) und unitRow(Einheit, mitReitern) liefern Tabellenzeilen */
+function oEinheiten(R0,sumRow,unitRow){const R=R0.map(r=>({...r,G:r.g||MEXTRA}));
+  const HS=oHaeuser({raeume:R}),multi=HS.length>1,tabs=multi||R.length>12,F=tabs?oWahl(HS,multi):{h:null,g:ALLE};
+  const ges=tabs&&multi&&F.h===ALLE,RH=R.filter(r=>!multi||F.h===ALLE||oHaus(r)===F.h);
+  const geo=[...new Set(RH.map(r=>r.G))].sort((a,b)=>(a===MEXTRA)-(b===MEXTRA)||gCmp(a,b));if(ges||!geo.includes(F.g))F.g=ALLE;const ueb=tabs&&F.g===ALLE;
+  const xName=/stellpl|garage|carport|parkpl/i,gName=g=>g!==MEXTRA?g:RH.filter(r=>r.G===MEXTRA).every(r=>xName.test(r.e))?'Stellplätze':'Weitere';
+  const link=(attr,name,L)=>sumRow('ueb',`<button class="ulink" ${attr}>${esc(name)}</button> <small class="hint">${L.length} ${L.length===1?'Einheit':'Einheiten'}</small>`,L);
+  const RG=RH.filter(r=>r.G===F.g),hSum=multi?sumRow('sum',esc('Summe '+oHName(F.h)),RH):'';
+  const body=!tabs?R.map(r=>unitRow(r,false)).join(''):ges?HS.map((h,i)=>[h,i,R.filter(r=>oHaus(r)===h)]).filter(x=>x[2].length).map(([h,i,L])=>link(`data-fh="${i}"`,oHName(h),L)).join('')
+    :ueb?geo.map((g,i)=>link(`data-fg="${i}"`,gName(g),RH.filter(r=>r.G===g))).join('')+hSum:RG.map(r=>unitRow(r,true)).join('')+sumRow('sub',esc('Summe '+gName(F.g)),RG)+hSum;
+  return {multi,leiste:tabs?oLeiste(HS,multi,F,geo,gName):'',zeilen:body+sumRow('sum'+(multi?' ges':''),multi?'Gesamtsumme':'Summe',R),
+    tipp:was=>ueb?`Oben ${ges?'ein Haus und ':''}ein Geschoss wählen, dann die Zeile antippen, um ${was} einzutragen.`:`Zeile antippen, um ${was} einzutragen.`,
+    /* Namensanfang für neue Einheiten, z. B. „H3 “ */
+    vor:multi&&F.h&&F.h!==ALLE?((RH[0]||{}).e||'').match(/^\s*(?:H|Haus)\s*\d+\s?[a-z]?(?![a-z0-9])/i)[0].trim()+' ':'',
+    wire:(box,neu)=>{if(tabs)oReiterWire(box,HS,F,geo,neu)}}}
 /* ---- Exposé: Verkaufsunterlagen, Verkaufspreise, Makler ---- */
 const VST=[['frei','frei'],['reserviert','reserviert'],['verkauft','verkauft']];
 const vkSumme=o=>objMieteRows(o).reduce((a,r)=>a+(Number((o.verkauf.preise[r.e]||{}).preis)||0),0);
-function objExpose(box,o,ro){const x=o.verkauf,R=objMieteRows(o),mk=x.makler,sum=vkSumme(o);let sP=0,sWF=0;const nS={};
-  R.forEach(r=>{const p=x.preise[r.e]||{};if(p.preis&&r.wf){sP+=Number(p.preis);sWF+=r.wf}if(p.status)nS[p.status]=(nS[p.status]||0)+1});
+function objExpose(box,o,ro){const x=o.verkauf,R=objMieteRows(o),mk=x.makler,sum=vkSumme(o);
+  const sumOf=L=>{const t={p:0,pw:0,mw:0,wf:0,s:{}};L.forEach(r=>{const p=x.preise[r.e]||{},v=Number(p.preis)||0;t.p+=v;t.wf+=r.wf||0;if(v&&r.wf){t.pw+=v;t.mw+=r.wf}if(p.status)t.s[p.status]=(t.s[p.status]||0)+1});return t};
+  const sumRow=(cls,name,L)=>{const t=sumOf(L);return `<tr class="${cls}"><td>${name}</td><td>${t.wf?m2(t.wf):'–'}</td><td>${t.p?eur(t.p):'–'}</td><td>${t.mw?eur2(t.pw/t.mw):'–'}</td><td style="text-align:left" colspan="2">${VST.filter(s=>t.s[s[0]]).map(s=>t.s[s[0]]+' '+s[1]).join(' · ')}</td></tr>`};
+  const unitRow=(r,tabs)=>{const p=x.preise[r.e]||{};return `<tr ${ro?'':`data-ve="${esc(r.e)}" style="cursor:pointer"`}><td><b>${esc(r.e)}</b>${r.g&&!tabs?`<br><small class="hint">${esc(r.g)}</small>`:''}</td><td>${r.wf?m2(r.wf):'–'}</td><td>${eur(p.preis)}</td><td>${p.preis&&r.wf?eur2(p.preis/r.wf):'–'}</td><td style="text-align:left">${esc((VST.find(s=>s[0]===p.status)||[])[1]||'')}</td><td style="text-align:left">${esc(p.notiz||'')}</td></tr>`};
+  const E=oEinheiten(R,sumRow,unitRow),{pw:sP,mw:sWF}=sumOf(R);
   const wfA=R.reduce((a,r)=>a+(r.wf||0),0),ges=x.gesamt!=null?x.gesamt:(sum||null);
   const ppm=x.gesamt!=null?(wfA?x.gesamt/wfA:null):(sWF?sP/sWF:null);
   const tel=String(mk.telefon||'').replace(/[^\d+]/g,'');
@@ -637,10 +655,9 @@ function objExpose(box,o,ro){const x=o.verkauf,R=objMieteRows(o),mk=x.makler,sum
    <div class="kpis"><div><small>Gesamtpreis</small><b>${eur(ges)}</b></div><div><small>Preis je m² Wohnfläche</small><b>${ppm?eur2(ppm):'–'}</b></div><div><small>Summe Einzelpreise</small><b>${sum?eur(sum):'–'}</b></div></div>
    <p class="hint" style="margin:6px 2px 0">Bleibt der Gesamtpreis leer, gilt die Summe der Einzelpreise.</p></div>
    <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Verkaufspreise je Einheit</h3>${ro?'':'<button class="btn" id="vkA">+ Einheit</button>'}</div>
-   ${R.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Wohnfläche</th><th>Verkaufspreis</th><th>€/m²</th><th style="text-align:left">Status</th><th style="text-align:left">Notiz</th></tr></thead><tbody>
-   ${R.map(r=>{const p=x.preise[r.e]||{};return `<tr ${ro?'':`data-ve="${esc(r.e)}" style="cursor:pointer"`}><td><b>${esc(r.e)}</b>${r.g?`<br><small class="hint">${esc(r.g)}</small>`:''}</td><td>${r.wf?m2(r.wf):'–'}</td><td>${eur(p.preis)}</td><td>${p.preis&&r.wf?eur2(p.preis/r.wf):'–'}</td><td style="text-align:left">${esc((VST.find(s=>s[0]===p.status)||[])[1]||'')}</td><td style="text-align:left">${esc(p.notiz||'')}</td></tr>`}).join('')}
-   <tr class="sum"><td>Summe</td><td>${m2(wfA)}</td><td>${sum?eur(sum):'–'}</td><td>${sWF?eur2(sP/sWF):'–'}</td><td style="text-align:left" colspan="2">${VST.filter(s=>nS[s[0]]).map(s=>nS[s[0]]+' '+s[1]).join(' · ')}</td></tr></tbody></table></div>
-   ${ro?'':'<p class="hint" style="margin:6px 2px 0">Zeile antippen, um Preis und Status einzutragen. Einheiten kommen aus dem Flächenaufmaß; weitere (z. B. Stellplätze) über „+ Einheit“, sie erscheinen auch unter Vermietung.</p>'}`
+   ${E.leiste}${R.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Wohnfläche</th><th>Verkaufspreis</th><th>€/m²</th><th style="text-align:left">Status</th><th style="text-align:left">Notiz</th></tr></thead><tbody>
+   ${E.zeilen}</tbody></table></div>
+   ${ro?'':`<p class="hint" style="margin:6px 2px 0">${E.tipp('Preis und Status')} Einheiten kommen aus dem Flächenaufmaß; weitere (z. B. Stellplätze) über „+ Einheit“, sie erscheinen auch unter Vermietung.</p>`}`
    :'<p class="hint">Noch keine Einheiten. Sie entstehen aus dem Flächenaufmaß; weitere über „+ Einheit“. Für ein Objekt ohne Einzelverkauf genügt der Gesamtpreis.</p>'}</div>
    <div class="box"><h3>Zuständiger Makler</h3>
    <div class="two">${oFld('vmN','Ansprechpartner',mk.name,ro)}${oFld('vmF','Firma',mk.firma,ro)}</div>
@@ -649,6 +666,7 @@ function objExpose(box,o,ro){const x=o.verkauf,R=objMieteRows(o),mk=x.makler,sum
    ${ro?'':`<datalist id="vmNl">${personen().map(p=>`<option value="${esc(p.name)}">${esc(p.firma||'')}</option>`).join('')}</datalist><datalist id="vmFl">${firmen().map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist>`}
    ${tel||mk.email?`<div class="loc">${tel?`<a class="btn" href="tel:${esc(tel)}">Anrufen</a>`:''}${mk.email?`<a class="btn" href="mailto:${esc(encodeURIComponent(mk.email).replace(/%40/g,'@'))}">E-Mail schreiben</a>`:''}</div>`:''}
    ${ro?'':'<p class="hint" style="margin:6px 2px 0">Personen aus den Stammdaten werden vorgeschlagen; leere Kontaktfelder füllen sich dann von selbst.</p>'}</div>`;
+  E.wire(box,()=>objExpose(box,objOf(),ro));
   box.querySelectorAll('[data-vo]').forEach(b=>b.onclick=()=>window.open(blobUrl(x.dateien[Number(b.dataset.vo)].id),'_blank'));
   if(ro)return;
   const put=(ch,neu)=>{const n=objOf();n.verkauf={...n.verkauf,...ch(n.verkauf)};const pr=objPut(n);if(neu!==false)setTimeout(()=>{if(!box.isConnected||S.objTab!=='expose')return;const id=(document.activeElement||{}).id;objExpose(box,objOf(),ro);if(id&&box.querySelector('#'+id))$('#'+id).focus()},0);return pr};
@@ -657,7 +675,7 @@ function objExpose(box,o,ro){const x=o.verkauf,R=objMieteRows(o),mk=x.makler,sum
   $('#vkD').onchange=e=>{const v=e.target.value||null;put(()=>({stand:v}))};
   [['vmN','name'],['vmF','firma'],['vmT','telefon'],['vmE','email'],['vmP','provision'],['vmZ','notiz']].forEach(([id,k])=>{$('#'+id).onchange=e=>{const v=e.target.value.trim();
     put(c=>{const m={...c.makler,[k]:v};if(k==='name'){const p=personen().find(y=>y.name===v);if(p)['firma','telefon','email'].forEach(q=>{if(!m[q]&&p[q])m[q]=p[q]})}return {makler:m}},['name','telefon','email'].includes(k))}});
-  $('#vkA').onclick=()=>objEinheitNeu();
+  $('#vkA').onclick=()=>objEinheitNeu(E.vor);
   box.querySelectorAll('[data-ve]').forEach(tr=>tr.onclick=()=>objVkPreis(tr.dataset.ve));
   box.querySelectorAll('[data-vx]').forEach(b=>b.onclick=async()=>{const f=x.dateien[Number(b.dataset.vx)];if(!await ask(`Exposé „${f.name||'Datei'}“ entfernen?`,'Entfernen',true))return;await put(c=>({dateien:c.dateien.filter(y=>y.id!==f.id)}));dropAsset(f.id)});
   $('#vkF').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;const pid=S.pid;toast('Datei wird hochgeladen …',20000);
@@ -679,30 +697,22 @@ const MEXTRA='+';
 const objMieteRows=o=>{const U=oUnits(o);return [...U.map(u=>({e:u.e,g:u.g,wf:u.wf+u.bt})),...o.mieteExtra.filter(e=>!U.some(u=>u.e===e)).map(e=>({e,g:'',wf:null,extra:true}))]};
 const objSollJahr=o=>objMieteRows(o).reduce((a,r)=>a+(Number((o.miete[r.e]||{}).kalt)||0),0)*12;
 async function objEinheitNeu(vor=''){const v=await askText('Name der Einheit (z. B. Stellplatz 1)',vor);if(!v||!v.trim()||v.trim()===vor.trim())return;const n=objOf();if(objMieteRows(n).some(r=>r.e===v.trim())){toast('Diese Einheit gibt es schon');return}n.mieteExtra=[...n.mieteExtra,v.trim()];if(S.oFl&&S.oFl.pid===S.pid){const h=oHaus({e:v});if(S.oFl.h!==ALLE&&S.oFl.h!==null)S.oFl.h=h;S.oFl.g=MEXTRA}objSave(n)}
-function objMiete(box,o,ro){const R=objMieteRows(o).map(r=>({...r,G:r.g||MEXTRA}));
+function objMiete(box,o,ro){const R=objMieteRows(o);
   /* €/m² nur aus Einheiten mit Wohnfläche, sonst verfälschen Stellplatzmieten den Wert */
   const sumOf=L=>{const t={k:0,n:0,wf:0,kw:0,mw:0,v:0,l:0};L.forEach(r=>{const m=o.miete[r.e]||{},k=Number(m.kalt)||0;t.k+=k;t.n+=Number(m.nk)||0;t.wf+=r.wf||0;if(k&&r.wf){t.kw+=k;t.mw+=r.wf}if(m.status==='vermietet')t.v++;if(m.status==='leer')t.l++});return t};
   const sumRow=(cls,name,L)=>{const t=sumOf(L);return `<tr class="${cls}"><td>${name}</td><td></td><td style="text-align:left">${t.v} verm. · ${t.l} leer</td><td>${t.wf?m2(t.wf):'–'}</td><td>${t.k?eur2(t.k):'–'}</td><td>${t.mw?eur2(t.kw/t.mw):'–'}</td><td>${t.n?eur2(t.n):'–'}</td></tr>`};
-  const HS=oHaeuser({raeume:R}),multi=HS.length>1,tabs=multi||R.length>12,F=tabs?oWahl(HS,multi):{h:null,g:ALLE};
-  const ges=tabs&&multi&&F.h===ALLE,inH=r=>!multi||F.h===ALLE||oHaus(r)===F.h,RH=R.filter(inH);
-  const geo=[...new Set(RH.map(r=>r.G))].sort((a,b)=>(a===MEXTRA)-(b===MEXTRA)||gCmp(a,b));if(ges||!geo.includes(F.g))F.g=ALLE;const ueb=tabs&&F.g===ALLE;
-  const xName=/stellpl|garage|carport|parkpl/i,gName=g=>g!==MEXTRA?g:RH.filter(r=>r.G===MEXTRA).every(r=>xName.test(r.e))?'Stellplätze':'Weitere';
-  const link=(attr,name,L)=>sumRow('ueb',`<button class="ulink" ${attr}>${esc(name)}</button> <small class="hint">${L.length} ${L.length===1?'Einheit':'Einheiten'}</small>`,L);
-  const unitRow=r=>{const m=o.miete[r.e]||{};const k=Number(m.kalt)||0;const st=(MST.find(s=>s[0]===m.status)||[])[1]||'';return `<tr ${ro?'':`data-me="${esc(r.e)}" style="cursor:pointer"`}><td><b>${esc(r.e)}</b>${r.g&&!tabs?`<br><small class="hint">${esc(r.g)}</small>`:''}</td><td style="text-align:left">${esc(m.mieter||'')}${m.beginn?`<br><small class="hint">seit ${esc(fmtD(m.beginn))}</small>`:''}</td><td style="text-align:left">${esc(st)}</td><td>${r.wf?m2(r.wf):'–'}</td><td>${k?eur2(k):'–'}</td><td>${k&&r.wf?eur2(k/r.wf):'–'}</td><td>${m.nk?eur2(m.nk):'–'}</td></tr>`};
-  const RG=RH.filter(r=>r.G===F.g),hSum=multi?sumRow('sum',esc('Summe '+oHName(F.h)),RH):'';
-  const body=!tabs?R.map(unitRow).join(''):ges?HS.map((h,i)=>[h,i,R.filter(r=>oHaus(r)===h)]).filter(x=>x[2].length).map(([h,i,L])=>link(`data-fh="${i}"`,oHName(h),L)).join('')
-    :ueb?geo.map((g,i)=>link(`data-fg="${i}"`,gName(g),RH.filter(r=>r.G===g))).join('')+hSum:RG.map(unitRow).join('')+sumRow('sub',esc('Summe '+gName(F.g)),RG)+hSum;
-  const T=sumOf(R),jeGes=multi?' · alle Häuser':'';
+  const unitRow=(r,tabs)=>{const m=o.miete[r.e]||{};const k=Number(m.kalt)||0;const st=(MST.find(s=>s[0]===m.status)||[])[1]||'';return `<tr ${ro?'':`data-me="${esc(r.e)}" style="cursor:pointer"`}><td><b>${esc(r.e)}</b>${r.g&&!tabs?`<br><small class="hint">${esc(r.g)}</small>`:''}</td><td style="text-align:left">${esc(m.mieter||'')}${m.beginn?`<br><small class="hint">seit ${esc(fmtD(m.beginn))}</small>`:''}</td><td style="text-align:left">${esc(st)}</td><td>${r.wf?m2(r.wf):'–'}</td><td>${k?eur2(k):'–'}</td><td>${k&&r.wf?eur2(k/r.wf):'–'}</td><td>${m.nk?eur2(m.nk):'–'}</td></tr>`};
+  const E=oEinheiten(R,sumRow,unitRow);
+  const T=sumOf(R),jeGes=E.multi?' · alle Häuser':'';
   box.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Mieter und Sollmiete</h3>${ro?'':'<button class="btn" id="mAdd">+ Einheit</button>'}</div>
-   ${tabs?oLeiste(HS,multi,F,geo,gName):''}${R.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Mieter</th><th>Status</th><th>Wohnfläche</th><th>Sollmiete kalt / Monat</th><th>€/m²</th><th>NK-Voraus­zahlung</th></tr></thead><tbody>
-   ${body}
-   ${sumRow('sum'+(multi?' ges':''),multi?'Gesamtsumme':'Summe',R)}</tbody></table></div>
+   ${E.leiste}${R.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Mieter</th><th>Status</th><th>Wohnfläche</th><th>Sollmiete kalt / Monat</th><th>€/m²</th><th>NK-Voraus­zahlung</th></tr></thead><tbody>
+   ${E.zeilen}</tbody></table></div>
    <div class="kpis"><div><small>Sollmiete kalt / Jahr${jeGes}</small><b>${eur(T.k*12)}</b></div><div><small>Ø Miete je m²${jeGes}</small><b>${T.mw?eur2(T.kw/T.mw):'–'}</b></div><div><small>Einheiten${jeGes}</small><b>${R.length}</b></div></div>
-   ${ro?'':`<p class="hint" style="margin:6px 2px 0">${ueb?`Oben ${ges?'ein Haus und ':''}ein Geschoss wählen, dann die Zeile antippen, um Mieter und Sollmiete einzutragen.`:'Zeile antippen, um Mieter und Sollmiete einzutragen.'} Einheiten kommen aus dem Flächenaufmaß; Stellplätze o. Ä. über „+ Einheit“.</p>`}`
+   ${ro?'':`<p class="hint" style="margin:6px 2px 0">${E.tipp('Mieter und Sollmiete')} Einheiten kommen aus dem Flächenaufmaß; Stellplätze o. Ä. über „+ Einheit“.</p>`}`
    :'<p class="hint">Noch keine Einheiten. Sie entstehen aus dem Flächenaufmaß; weitere (z. B. Stellplätze) über „+ Einheit“.</p>'}</div>`;
-  if(tabs)oReiterWire(box,HS,F,geo,()=>objMiete(box,objOf(),ro));
+  E.wire(box,()=>objMiete(box,objOf(),ro));
   if(ro)return;
-  $('#mAdd').onclick=()=>objEinheitNeu(multi&&F.h&&F.h!==ALLE?((RH[0]||{}).e||'').match(/^\s*(?:H|Haus)\s*\d+\s?[a-z]?(?![a-z0-9])/i)[0].trim()+' ':'');
+  $('#mAdd').onclick=()=>objEinheitNeu(E.vor);
   box.querySelectorAll('[data-me]').forEach(tr=>tr.onclick=()=>objMieter(tr.dataset.me))}
 function objMieter(e){const o=objOf(),m=o.miete[e]||{},extra=o.mieteExtra.includes(e)&&!oUnits(o).some(u=>u.e===e);
   const b=dlg(`<p><b>${esc(e)}</b></p>

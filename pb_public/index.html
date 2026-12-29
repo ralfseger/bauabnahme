@@ -622,16 +622,18 @@ function objGutachten(box,o,ro){const x=o.expose,U=oUnits(o);const wfA=U.reduce(
   $('#exKA').onclick=()=>{const n=objOf();set('kz',[...(n.expose.kz||[]),{l:'',v:''}]);objGutachten(box,objOf(),ro)};
   if($('#exDel'))$('#exDel').onclick=async()=>{if(!await ask('Wertgutachten entfernen?','Entfernen',true))return;const old=x.datei;const n=objOf();n.expose={...n.expose,datei:null,dateiName:null};await objPut(n);dropAsset(old);objGutachten(box,objOf(),ro)};
   $('#exF').onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('Datei wird hochgeladen …',20000);try{const old=x.datei;const id=await upload(f);const n=objOf();n.expose={...n.expose,datei:id,dateiName:f.name};await objPut(n);dropAsset(old);toast('Wertgutachten gespeichert');objGutachten(box,objOf(),ro)}catch(err){toast(errMsg(err))}}}
-/* Art der Einheit aus dem Kürzel im Namen („H3 WE 01“, „H3 SP-TG 59“); ohne Kürzel aus dem Wort, sonst gilt eine Einheit aus dem Flächenaufmaß als Wohneinheit */
-const EART=[['WE','Wohneinheit','Wohneinheiten'],['GE','Gewerbeeinheit','Gewerbeeinheiten'],['SP-TG','Stellplatz Tiefgarage','Stellplätze Tiefgarage'],['SP-CP','Stellplatz Carport','Stellplätze Carport'],['SP','Stellplatz außen','Stellplätze außen'],['','Sonstige','Sonstige']];
-const oArt=r=>{const e=String(r.e||''),k=/(?:^|[\s\-_.])(WE|GE|SP[\s-]?TG|SP[\s-]?CP|SP)(?=$|[\s\-_.\d])/i.exec(e);
-  if(k)return k[1].toUpperCase().replace(/^SP[\s-]?(TG|CP)$/,'SP-$1');
-  return /garage/i.test(e)?'SP-TG':/carport|pergola/i.test(e)?'SP-CP':/stellpl|parkpl/i.test(e)?'SP':/gewerbe|laden|büro|praxis|gastro/i.test(e)?'GE':r.extra?'':'WE'};
+/* Art der Einheit aus dem Kürzel im Namen („H3 WE 01“, „H4 TG 59“); ohne Kürzel aus dem Wort, sonst gilt eine Einheit aus dem Flächenaufmaß als Wohneinheit */
+const EART=[['WE','Wohneinheit','Wohneinheiten'],['GE','Gewerbeeinheit','Gewerbeeinheiten'],['Außen','Außenstellplatz','Außenstellplätze'],['Carport','Carportstellplatz','Carportstellplätze'],['TG','Tiefgarage','Tiefgarage'],['','Sonstige','Sonstige']];
+const oStell=k=>['Außen','Carport','TG'].includes(k);
+/* frühere Kürzel SP-TG, SP-CP und SP werden weiter erkannt */
+const oArt=r=>{const e=String(r.e||''),k=/(?:^|[\s\-_.])(WE|GE|SP[\s-]?TG|SP[\s-]?CP|SP|TG|Carport|Außen|Aussen)(?=$|[\s\-_.\d])/i.exec(e);
+  if(k){const x=k[1].toUpperCase();return x==='WE'||x==='GE'?x:/TG$/.test(x)?'TG':/CP$|^CARPORT/.test(x)?'Carport':'Außen'}
+  return /garage/i.test(e)?'TG':/carport|pergola/i.test(e)?'Carport':/stellpl|parkpl/i.test(e)?'Außen':/gewerbe|laden|büro|praxis|gastro/i.test(e)?'GE':r.extra?'':'WE'};
 const oArtName=(k,n)=>{const a=EART.find(x=>x[0]===k);return a[n===1?1:2]+(k?` (${k})`:'')};
 const oArten=L=>EART.map(a=>[a[0],L.filter(r=>oArt(r)===a[0])]).filter(x=>x[1].length);
 const H_VOR=/^\s*(?:H|Haus)\s*\d+\s?[a-z]?(?![a-z0-9])/i;
 /* Liste aller Einheiten mit Reitern Haus/Geschoss, für Vermietung und Verkaufspreise. sumRow(Klasse, Name als HTML, Einheiten) und unitRow(Einheit, mitReitern) liefern Tabellenzeilen */
-function oEinheiten(R0,sumRow,unitRow,spalten){const R=R0.map(r=>({...r,G:/^SP/.test(oArt(r))?MEXTRA:r.g||MWEIT}));
+function oEinheiten(R0,sumRow,unitRow,spalten){const R=R0.map(r=>({...r,G:oStell(oArt(r))?MEXTRA:r.g||MWEIT}));
   const HS=oHaeuser({raeume:R}),multi=HS.length>1,tabs=multi||R.length>12,F=tabs?oWahl(HS,multi):{h:null,g:ALLE};
   const ges=tabs&&multi&&F.h===ALLE,RH=R.filter(r=>!multi||F.h===ALLE||oHaus(r)===F.h);
   const gX=g=>g===MEXTRA?1:g===MWEIT?2:0,geo=[...new Set(RH.map(r=>r.G))].sort((a,b)=>gX(a)-gX(b)||gCmp(a,b));if(ges||!geo.includes(F.g))F.g=ALLE;const ueb=tabs&&F.g===ALLE;
@@ -710,19 +712,19 @@ const objSollJahr=o=>objMieteRows(o).reduce((a,r)=>a+(Number((o.miete[r.e]||{}).
 /* Neue Einheit: Name entsteht aus Haus, Kürzel der Art und Nummer */
 function objEinheitNeu(vor){const R=objMieteRows(objOf()),V=[...new Set(R.map(r=>((H_VOR.exec(r.e)||[''])[0]).trim()))].sort(deCmp),haus=V.some(Boolean);
   const sel=(id,l,O,v)=>`<div class="f"><label for="${id}">${l}</label><select id="${id}">${O.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
-  const b=dlg(`<p><b>Neue Einheit</b></p>${sel('neA','Art',EART.filter(a=>a[0]).map(a=>[a[0],a[0]+' – '+a[1]]),'SP')}
+  const b=dlg(`<p><b>Neue Einheit</b></p>${sel('neA','Art',EART.filter(a=>a[0]).map(a=>[a[0],a[0]+' – '+a[1]]),'Außen')}
    <div class="two">${haus?sel('neH','Haus',V.map(v=>[v,v||'ohne Haus']),vor!=null?vor:V.find(Boolean)):''}${oFld('neN','Nummer','',false,{ph:'z. B. 67'})}</div>
    <p class="hint" id="neV" aria-live="polite"></p>
    <div class="acts"><button class="btn" data-a="0">Abbrechen</button><button class="btn y" data-a="1">Anlegen</button></div>`);
   let selbst=false;const h=()=>haus?$('#neH').value:'',name=()=>[h(),$('#neA').value,$('#neN').value.trim()].filter(Boolean).join(' ');
   /* Vorschlag: Stellplätze laufen im ganzen Projekt durch, Wohn- und Gewerbeeinheiten je Haus */
-  const frei=()=>{const a=$('#neA').value,sp=/^SP/.test(a);return String(R.filter(r=>sp?/^SP/.test(oArt(r)):oArt(r)===a&&((H_VOR.exec(r.e)||[''])[0]).trim()===h()).reduce((m,r)=>Math.max(m,Number((/(\d+)\D*$/.exec(r.e.replace(H_VOR,''))||[])[1])||0),0)+1).padStart(2,'0')};
-  const zeig=()=>{if(!selbst)$('#neN').value=frei();$('#neV').innerHTML=`Bezeichnung: <b>${esc(name())}</b>${/^SP/.test($('#neA').value)?'':'<br>Einheiten mit Fläche besser im Flächenaufmaß anlegen, dann stimmen Geschoss und Miete je m².'}`};
+  const frei=()=>{const a=$('#neA').value,sp=oStell(a);return String(R.filter(r=>sp?oStell(oArt(r)):oArt(r)===a&&((H_VOR.exec(r.e)||[''])[0]).trim()===h()).reduce((m,r)=>Math.max(m,Number((/(\d+)\D*$/.exec(r.e.replace(H_VOR,''))||[])[1])||0),0)+1).padStart(2,'0')};
+  const zeig=()=>{if(!selbst)$('#neN').value=frei();$('#neV').innerHTML=`Bezeichnung: <b>${esc(name())}</b>${oStell($('#neA').value)?'':'<br>Einheiten mit Fläche besser im Flächenaufmaß anlegen, dann stimmen Geschoss und Miete je m².'}`};
   $('#neA').onchange=zeig;if(haus)$('#neH').onchange=zeig;$('#neN').oninput=()=>{selbst=true;zeig()};zeig();
   b.onclick=ev=>{const x=ev.target.closest('[data-a]');if(!x)return;if(x.dataset.a==='0'){closeDlg();return}
     if(!$('#neN').value.trim()){toast('Bitte eine Nummer eingeben');return}const v=name(),n=objOf();
     if(objMieteRows(n).some(r=>deCmp(r.e,v)===0)){toast('Diese Einheit gibt es schon');return}
-    n.mieteExtra=[...n.mieteExtra,v];if(S.oFl&&S.oFl.pid===S.pid){if(S.oFl.h!==ALLE&&S.oFl.h!==null)S.oFl.h=oHaus({e:v});S.oFl.g=/^SP/.test($('#neA').value)?MEXTRA:MWEIT}closeDlg();objSave(n)}}
+    n.mieteExtra=[...n.mieteExtra,v];if(S.oFl&&S.oFl.pid===S.pid){if(S.oFl.h!==ALLE&&S.oFl.h!==null)S.oFl.h=oHaus({e:v});S.oFl.g=oStell($('#neA').value)?MEXTRA:MWEIT}closeDlg();objSave(n)}}
 function objMiete(box,o,ro){const R=objMieteRows(o);
   /* €/m² nur aus Einheiten mit Wohnfläche, sonst verfälschen Stellplatzmieten den Wert */
   const sumOf=L=>{const t={k:0,n:0,wf:0,kw:0,mw:0,v:0,l:0};L.forEach(r=>{const m=o.miete[r.e]||{},k=Number(m.kalt)||0;t.k+=k;t.n+=Number(m.nk)||0;t.wf+=r.wf||0;if(k&&r.wf){t.kw+=k;t.mw+=r.wf}if(m.status==='vermietet')t.v++;if(m.status==='leer')t.l++});return t};
@@ -743,7 +745,7 @@ function objMiete(box,o,ro){const R=objMieteRows(o);
   $('#mAdd').onclick=()=>objEinheitNeu(E.vor);
   box.querySelectorAll('[data-me]').forEach(tr=>tr.onclick=()=>objMieter(tr.dataset.me))}
 function objMieter(e){const o=objOf(),m=o.miete[e]||{},extra=o.mieteExtra.includes(e)&&!oUnits(o).some(u=>u.e===e);
-  const b=dlg(`<p><b>${esc(e)}</b> <small class="hint">${esc(oArtName(oArt({e,extra}),1))}</small></p>${extra?oFld('mmE','Bezeichnung',e,false)+'<p class="hint">Das Kürzel bestimmt die Art: SP-TG Tiefgarage, SP-CP Carport, SP außen, WE Wohnen, GE Gewerbe.</p>':''}
+  const b=dlg(`<p><b>${esc(e)}</b> <small class="hint">${esc(oArtName(oArt({e,extra}),1))}</small></p>${extra?oFld('mmE','Bezeichnung',e,false)+'<p class="hint">Das Kürzel bestimmt die Art: Außen für Außenstellplatz, Carport für Carportstellplatz, TG für Tiefgarage, WE Wohnen, GE Gewerbe.</p>':''}
    <div class="two">${oFld('mmN','Mieter',m.mieter,false)}<div class="f"><label for="mmS">Status</label><select id="mmS"><option value="">–</option>${MST.map(([k,l])=>`<option value="${k}" ${m.status===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
    <div class="two">${oFld('mmB','Mietbeginn',m.beginn,false,{type:'date'})}${oFld('mmK','Sollmiete kalt / Monat (€)',fNum(m.kalt),false,{dec:1})}</div>
    <div class="two">${oFld('mmV','Nebenkostenvorauszahlung / Monat (€)',fNum(m.nk),false,{dec:1})}${oFld('mmO','Notiz',m.notiz,false)}</div>

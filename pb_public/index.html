@@ -588,7 +588,11 @@ function objCsv(o){const q=x=>`"${String(x??'').replace(/"/g,'""')}"`,n=x=>x==nu
   if(U.length)sz(multi?'Gesamtsumme':'Summe',U);
   S.downloads.save({filename:fnSafe('Flaechenaufmass '+pTitle(proj()))+'.csv',data:new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'})})}
 /* ---- gemeinsames Formularfeld ---- */
-const oFld=(id,label,val,ro,o={})=>`<div class="f"><label for="${id}">${label}</label><input id="${id}" ${o.type?`type="${o.type}"`:''} ${o.dec?'inputmode="decimal"':''} value="${esc(val??'')}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${ro?'disabled':''}></div>`;
+/* Datumsfeld: Chrome meldet beim Tippen schon nach der ersten Ziffer des Jahres eine Änderung (Jahr 0002). Deshalb erst ab einem vollständigen Jahr speichern und das Feld dabei nicht neu zeichnen */
+function oDatum(id,save){const e=$('#'+id),ok=()=>e.value>='1900';let alt=e.value;
+  e.onchange=()=>{if(ok()&&e.value!==alt){alt=e.value;save(alt)}};
+  e.onblur=()=>{if(ok())return;if(e.value||e.validity.badInput){toast('Bitte das Datum mit vierstelligem Jahr eingeben, z. B. 31.12.2025');return}if(alt){alt='';save(null)}}}
+const oFld=(id,label,val,ro,o={})=>`<div class="f"><label for="${id}">${label}</label><input id="${id}" ${o.type?`type="${o.type}"${o.type==='date'?' max="9999-12-31"':''}`:''} ${o.dec?'inputmode="decimal"':''} value="${esc(val??'')}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${ro?'disabled':''}></div>`;
 /* ---- Bild des Objekts, steht über allen Unterreitern ---- */
 function objBild(){const b=$('#oBild');if(!b)return;const p=proj(),id=objOf().bild,ro=roGuardQuiet();
   b.innerHTML=`<div class="box obild">${id?`<button class="obp" id="obZ" aria-label="Objektbild groß ansehen"><img src="${esc(blobUrl(id))}" alt="Bild des Objekts"></button>`:'<div class="obp leer">Noch kein Bild vom Objekt</div>'}
@@ -616,7 +620,8 @@ function objGutachten(box,o,ro){const x=o.expose,U=oUnits(o);const wfA=U.reduce(
   if($('#exOpen'))$('#exOpen').onclick=()=>window.open(blobUrl(x.datei),'_blank');
   if(ro)return;
   const set=(k,v)=>{const n=objOf();n.expose={...n.expose,[k]:v};objPut(n);return n};
-  [['exD','datum','t'],['exP','preis'],['exW','wf'],['exN','nf'],['exG','grund'],['exB','baujahr','t'],['exE','einheiten'],['exS','stellpl'],['exM','miete'],['exK','energie','t']].forEach(([id,k,t])=>{$('#'+id).onchange=e=>{let v=e.target.value.trim();if(!t){v=pNum(v);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}}else if(v==='')v=null;set(k,v);objGutachten(box,objOf(),ro)}});
+  oDatum('exD',v=>set('datum',v));
+  [['exP','preis'],['exW','wf'],['exN','nf'],['exG','grund'],['exB','baujahr','t'],['exE','einheiten'],['exS','stellpl'],['exM','miete'],['exK','energie','t']].forEach(([id,k,t])=>{$('#'+id).onchange=e=>{let v=e.target.value.trim();if(!t){v=pNum(v);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}}else if(v==='')v=null;set(k,v);objGutachten(box,objOf(),ro)}});
   box.querySelectorAll('[data-kl],[data-kv]').forEach(inp=>inp.onchange=()=>{const n=objOf(),kz=[...(n.expose.kz||[])];const i=Number(inp.dataset.kl??inp.dataset.kv);kz[i]={...kz[i],[inp.dataset.kl!=null?'l':'v']:inp.value.trim()};set('kz',kz)});
   box.querySelectorAll('[data-kx]').forEach(b=>b.onclick=()=>{const n=objOf(),kz=[...(n.expose.kz||[])];kz.splice(Number(b.dataset.kx),1);set('kz',kz);objGutachten(box,objOf(),ro)});
   $('#exKA').onclick=()=>{const n=objOf();set('kz',[...(n.expose.kz||[]),{l:'',v:''}]);objGutachten(box,objOf(),ro)};
@@ -685,7 +690,7 @@ function objExpose(box,o,ro){const x=o.verkauf,R=objMieteRows(o),mk=x.makler,sum
   const put=(ch,neu)=>{const n=objOf();n.verkauf={...n.verkauf,...ch(n.verkauf)};const pr=objPut(n);if(neu!==false)setTimeout(()=>{if(!box.isConnected||S.objTab!=='expose')return;const id=(document.activeElement||{}).id;objExpose(box,objOf(),ro);if(id&&box.querySelector('#'+id))$('#'+id).focus()},0);return pr};
   $('#vmN').setAttribute('list','vmNl');$('#vmF').setAttribute('list','vmFl');
   $('#vkG').onchange=e=>{const v=pNum(e.target.value);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}put(()=>({gesamt:v}))};
-  $('#vkD').onchange=e=>{const v=e.target.value||null;put(()=>({stand:v}))};
+  oDatum('vkD',v=>{const n=objOf();n.verkauf={...n.verkauf,stand:v};objPut(n)});
   [['vmN','name'],['vmF','firma'],['vmT','telefon'],['vmE','email'],['vmP','provision'],['vmZ','notiz']].forEach(([id,k])=>{$('#'+id).onchange=e=>{const v=e.target.value.trim();
     put(c=>{const m={...c.makler,[k]:v};if(k==='name'){const p=personen().find(y=>y.name===v);if(p)['firma','telefon','email'].forEach(q=>{if(!m[q]&&p[q])m[q]=p[q]})}return {makler:m}},['name','telefon','email'].includes(k))}});
   $('#vkA').onclick=()=>objEinheitNeu(E.vor);
@@ -770,7 +775,8 @@ function objWerte(box,o,ro){const w=o.werte,rows=[...(w.rows||[])].map((r,i)=>({
    :'<p class="hint">Noch keine Werte. Lege je Stichtag Buchwert, Marktwert und die Abschreibung des Jahres an.</p>'}</div>`;
   if(ro)return;
   const set=(k,v)=>{const n=objOf();n.werte={...n.werte,[k]:v};objPut(n)};
-  [['wA','ahk'],['wB','boden'],['wS','satz'],['wD','beginn','t']].forEach(([id,k,t])=>{$('#'+id).onchange=e=>{let v=e.target.value.trim();if(!t){v=pNum(v);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}}else if(v==='')v=null;set(k,v);objWerte(box,objOf(),ro)}});
+  oDatum('wD',v=>set('beginn',v));
+  [['wA','ahk'],['wB','boden'],['wS','satz']].forEach(([id,k])=>{$('#'+id).onchange=e=>{const v=pNum(e.target.value);if(Number.isNaN(v)){toast('Bitte eine Zahl eingeben');return}set(k,v);objWerte(box,objOf(),ro)}});
   $('#wAdd').onclick=()=>objWert(null,afa);
   box.querySelectorAll('[data-wr]').forEach(tr=>tr.onclick=()=>objWert(Number(tr.dataset.wr),afa))}
 function objWert(i,afa){const o=objOf(),L=o.werte.rows||[];const last=[...L].sort((a,b)=>String(b.datum||'').localeCompare(String(a.datum||'')))[0];

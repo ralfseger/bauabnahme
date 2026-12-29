@@ -54,6 +54,7 @@ function defectLines(pid, d) {
   return [
     "Projekt: " + projTitle(pid),
     `Mangel Nr. ${d.nr}: ${d.titel || "(ohne Bezeichnung)"}`,
+    d.einheit || d.raum ? "Ort: " + [d.einheit, d.raum].filter(Boolean).join(", ") : "",
     d.gewerk ? "Gewerk: " + d.gewerk : "",
     d.firma ? "Firma: " + d.firma : "",
     d.frist ? "Frist zur Beseitigung: " + fmtD(d.frist) : "",

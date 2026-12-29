@@ -92,6 +92,10 @@ main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 80px}
 .ptools .z{width:44px;padding:0;font-size:20px}
 .ptools .zl{font-size:14px;color:var(--mut);width:44px;text-align:center}
 .sp{flex:1}
+a.earth{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}a.earth span{font-size:.8em;display:inline-block}a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.box.obild{display:flex;gap:18px;align-items:center;margin-bottom:12px}.obp{flex:0 0 260px;height:170px;border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:0;background:#E9EDF2}.obp img{display:block;width:100%;height:100%;object-fit:cover}.obp.leer{display:grid;place-items:center;color:var(--mut);font-size:14px}
+.obt{flex:1;min-width:0;display:grid;gap:6px}.obt b{font-size:18px;overflow-wrap:anywhere}.obt .loc{flex-wrap:wrap}
+@media(max-width:600px){.box.obild{flex-direction:column;align-items:stretch}.obp{flex:none;width:100%;height:210px}.obp.leer{height:90px}}
 .pbar{display:flex;gap:8px;align-items:stretch;margin-bottom:6px}
 .pbar .z{width:44px;padding:0;font-size:24px;height:auto;flex:none}
 .pcur{flex:1;display:flex;align-items:center;gap:12px;min-height:60px;padding:6px 14px 6px 6px;border:1.5px solid var(--brand);border-radius:12px;background:var(--card);text-align:left}
@@ -311,6 +315,9 @@ const funkOpts=(role,f)=>{const L=FUNK_ROLE[role]||[];return L.map(x=>`<option $
 const isObs=()=>ROLE()==='mitarbeiter'&&ME().funktion==='Beobachter';
 const isRO=()=>{if(ROLE()!=='mitarbeiter'||!S.pid)return false;if(isObs())return true;const p=ME().projects||'';return !(p==='*'||idsOf(p).includes(S.pid))};
 const proj=()=>S.projects.find(p=>p.id===S.pid);
+/* Google Earth: Zusätze in Klammern stören die Adresssuche */
+const earthUrl=a=>{a=String(a||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').replace(/[\s,]+$/,'').trim();return a?'https://earth.google.com/web/search/'+encodeURIComponent(a):''};
+const earthLink=(p,cls,inner)=>{const u=earthUrl(p.adresse);return u?`<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener" title="In Google Earth ansehen">${inner}</a>`:''};
 const pTitle=p=>p.adresse||p.name||'Ohne Adresse';const pSub=p=>p.adresse?(p.name||''):'';
 const pRef=()=>S.colP.doc(S.pid);
 const colD=()=>pRef().collection('defects');
@@ -373,7 +380,7 @@ async function loadAv(){try{const r=await window.__pb.send('/api/ba/avatare',{})
 const avUrl=x=>`/api/files/users/${encodeURIComponent(x.id)}/${encodeURIComponent(x.avatar)}?thumb=100x100`;
 const avFind=(id,name)=>{const L=S.av||[];const n=String(name||'').toLowerCase();return L.find(x=>id&&x.id===id)||(n?L.find(x=>(x.name||'').toLowerCase()===n||(x.email||'').toLowerCase()===n):null)};
 const avImg=(id,name,sz)=>{const x=avFind(id,name);return x?`<img class="av" src="${esc(avUrl(x))}" alt="" ${sz?`style="width:${sz}px;height:${sz}px"`:''}>`:''};
-function setHeader(t,s,back,actions){$('#hT').textContent=t;$('#hS').textContent=(back&&isRO()?'👁 Nur ansehen · ':'')+(s||'');$('#back').hidden=!back;$('#hA').innerHTML=actions||''}
+function setHeader(t,s,back,actions){$('#hT').textContent=t;const pj=back&&proj();if(pj&&earthUrl(pj.adresse))$('#hT').innerHTML=earthLink(pj,'earth','<span aria-hidden="true">🌍</span> '+esc(t));$('#hS').textContent=(back&&isRO()?'👁 Nur ansehen · ':'')+(s||'');$('#back').hidden=!back;$('#hA').innerHTML=actions||''}
 $('#back').onclick=()=>closeProject();
 $('#homeBtn').onclick=async()=>{if(!$('#modal').hidden&&S.sheetClose)await S.sheetClose();closeDlg();if(S.pid)closeProject();else{render();window.scrollTo(0,0)}};
 function render(){if(!S.loaded)return;S.pid?renderProject():renderHome()}
@@ -425,7 +432,7 @@ function projForm(p){
   $('#pfOk').onclick=async()=>{const v={name:$('#pf1').value.trim(),adresse:$('#pf2').value.trim(),ag:selVal('pf3'),an:vg==='gu'?selVal('pf4'):'',bl:selVal('pf5'),nr:$('#pf6').value.trim(),vergabe:vg,firmen:vg==='einzel'?[...fsel]:[]};if(!v.adresse&&!v.name){toast('Bitte mindestens die Adresse eingeben');return}
     $('#pfOk').disabled=true;try{if(n){const ref=S.colP.doc();await ref.set({...v,created:Date.now(),counts:{total:0},abn:{art:ART[0],datum:today()}});closeSheet();openProject(ref.id)}else{await pRef().update(v);closeSheet()}}catch(e){toast(errMsg(e));$('#pfOk').disabled=false}};
   if(!n)$('#pfDel').onclick=async()=>{if(!await ask(`Projekt „${p.adresse||p.name}“ mit allen Plänen, Mängeln, Fotos und Unterlagen endgültig löschen?`,'Löschen',true))return;
-    try{for(const d of S.defects){(d.photos||[]).forEach(dropAsset);await colD().doc(d.id).delete()}for(const pl of S.plans){dropAsset(pl.assetId);await colPl().doc(pl.id).delete()}for(const u of S.unt){(u.dateien||[]).forEach(f=>dropAsset(f.id));await colU().doc(u.id).delete()}const ob=p.objekt||{};dropAsset((ob.expose||{}).datei);((ob.verkauf||{}).dateien||[]).forEach(f=>dropAsset(f.id));const ab=p.abn||{};dropAsset(ab.sigAG);dropAsset(ab.sigAN);await pRef().delete();closeSheet();closeProject();toast('Projekt gelöscht')}catch(e){toast(errMsg(e))}};
+    try{for(const d of S.defects){(d.photos||[]).forEach(dropAsset);await colD().doc(d.id).delete()}for(const pl of S.plans){dropAsset(pl.assetId);await colPl().doc(pl.id).delete()}for(const u of S.unt){(u.dateien||[]).forEach(f=>dropAsset(f.id));await colU().doc(u.id).delete()}const ob=p.objekt||{};dropAsset(ob.bild);dropAsset((ob.expose||{}).datei);((ob.verkauf||{}).dateien||[]).forEach(f=>dropAsset(f.id));const ab=p.abn||{};dropAsset(ab.sigAG);dropAsset(ab.sigAN);await pRef().delete();closeSheet();closeProject();toast('Projekt gelöscht')}catch(e){toast(errMsg(e))}};
 }
 
 /* ---------- project ---------- */
@@ -484,9 +491,9 @@ function objPut(o){const p=proj();p.objekt=o;const pid=S.pid,pb=window.__pb;objC
 function objSave(o){objPut(o);renderTab();return objChain}
 const OTABS=[['flaeche','Flächenaufmaß'],['gutachten','Wertgutachten'],['expose','Exposé'],['miete','Vermietung'],['werte','Werte']];
 function renderObj(tb){tb=tb||$('#tb');if(!tb)return;S.objTab=S.objTab||'flaeche';
-  tb.innerHTML=`<div class="chips" role="tablist" style="margin-bottom:10px;flex-wrap:wrap">${OTABS.map(([k,l])=>`<button class="chip ${S.objTab===k?'on':''}" data-ot="${k}">${l}</button>`).join('')}</div><div id="oB"></div>`;
+  tb.innerHTML=`<div id="oBild"></div><div class="chips" role="tablist" style="margin-bottom:10px;flex-wrap:wrap">${OTABS.map(([k,l])=>`<button class="chip ${S.objTab===k?'on':''}" data-ot="${k}">${l}</button>`).join('')}</div><div id="oB"></div>`;
   tb.querySelectorAll('[data-ot]').forEach(b=>b.onclick=()=>{S.objTab=b.dataset.ot;renderObj()});
-  const box=$('#oB');({flaeche:objFlaeche,gutachten:objGutachten,expose:objExpose,miete:objMiete,werte:objWerte})[S.objTab](box,objOf(),roGuardQuiet())}
+  objBild();const box=$('#oB');({flaeche:objFlaeche,gutachten:objGutachten,expose:objExpose,miete:objMiete,werte:objWerte})[S.objTab](box,objOf(),roGuardQuiet())}
 /* ---- Flächenaufmaß ---- */
 function objFlaeche(box,o,ro){const U=oUnits(o);
   const allg=o.raeume.filter(r=>r.a==='Allgemeinfläche');const sA=allg.reduce((a,r)=>a+(Number(r.f)||0),0);
@@ -540,6 +547,15 @@ function objCsv(o){const q=x=>`"${String(x??'').replace(/"/g,'""')}"`,n=x=>x==nu
   S.downloads.save({filename:fnSafe('Flaechenaufmass '+pTitle(proj()))+'.csv',data:new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'})})}
 /* ---- gemeinsames Formularfeld ---- */
 const oFld=(id,label,val,ro,o={})=>`<div class="f"><label for="${id}">${label}</label><input id="${id}" ${o.type?`type="${o.type}"`:''} ${o.dec?'inputmode="decimal"':''} value="${esc(val??'')}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${ro?'disabled':''}></div>`;
+/* ---- Bild des Objekts, steht über allen Unterreitern ---- */
+function objBild(){const b=$('#oBild');if(!b)return;const p=proj(),id=objOf().bild,ro=roGuardQuiet();
+  b.innerHTML=`<div class="box obild">${id?`<button class="obp" id="obZ" aria-label="Objektbild groß ansehen"><img src="${esc(blobUrl(id))}" alt="Bild des Objekts"></button>`:'<div class="obp leer">Noch kein Bild vom Objekt</div>'}
+   <div class="obt"><b>${esc(p.adresse||p.name||'')}</b>${p.adresse&&p.name?`<span class="hint">${esc(p.name)}</span>`:''}<div class="loc">${earthLink(p,'btn','🌍 In Google Earth ansehen')}${ro?'':`<label class="btn" style="cursor:pointer">${id?'Anderes Bild':'Bild hinzufügen'}<input type="file" id="obF" accept="image/*" hidden></label>${id?'<button class="btn" id="obX">Bild entfernen</button>':''}`}</div></div></div>`;
+  if($('#obZ'))$('#obZ').onclick=()=>{const d=dlg(`<div class="pzoom"><img src="${esc(blobUrl(id))}" alt="Bild des Objekts" style="display:block;width:100%;height:auto"></div><div class="acts"><button class="btn y">Schließen</button></div>`);d.classList.add('wide');d.onclick=e=>{if(e.target.closest('.acts button')){d.classList.remove('wide');closeDlg()}}};
+  if($('#obF'))$('#obF').onchange=async e=>{const f=e.target.files[0];if(!f)return;const pid=S.pid;toast('Bild wird hochgeladen …',30000);
+    try{const {blob}=await downscale(await fileToBitmap(f),2000,.85);const neu=await upload(blob);if(S.pid!==pid){dropAsset(neu);toast('Projekt wurde gewechselt – bitte erneut hochladen',5000);return}
+      const n=objOf(),alt=n.bild;n.bild=neu;await objPut(n);if(alt)dropAsset(alt);objBild();toast('Objektbild gespeichert')}catch(err){toast('Bild konnte nicht gespeichert werden: '+(err.message||err),6000)}};
+  if($('#obX'))$('#obX').onclick=async()=>{if(!await ask('Objektbild entfernen?','Entfernen',true))return;const n=objOf(),alt=n.bild;delete n.bild;await objPut(n);dropAsset(alt);objBild()}}
 /* ---- Wertgutachten (Daten liegen weiter unter objekt.expose, früherer Name des Reiters) ---- */
 function objGutachten(box,o,ro){const x=o.expose,U=oUnits(o);const wfA=U.reduce((a,u)=>a+u.wf+u.bt,0),nfA=U.reduce((a,u)=>a+u.nf,0);
   const wf=x.wf!=null?x.wf:(wfA||null),miete=x.miete!=null?x.miete:(objSollJahr(o)||null);

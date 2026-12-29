@@ -138,7 +138,7 @@ a.earth{color:inherit;text-decoration:underline;text-decoration-thickness:1px;te
 .avph{display:inline-flex;width:56px;height:56px;border-radius:50%;background:var(--line);align-items:center;justify-content:center;color:var(--muted,#888)}
 .ot{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}.ot th{font-weight:600;text-align:right;padding:6px;border-bottom:2px solid var(--line);vertical-align:bottom}.ot th:first-child,.ot td:first-child{text-align:left}.ot td{text-align:right;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}.ot tr.grp td{background:var(--line);font-weight:700;text-align:left;padding:4px 6px}.ot tr.sub td{font-style:italic;color:var(--muted,#666)}.og{margin:14px 0 2px;padding:4px 8px;background:var(--line);border-radius:6px}.kpis{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.kpis>div{flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.kpis small{display:block;color:var(--muted,#666)}.kpis b{font-size:18px}
 label.btn,a.btn{display:inline-flex;align-items:center;justify-self:start;text-decoration:none}
-.ot tr.sum td{font-weight:700;border-top:2px solid var(--line)}.ot tr.haus td{background:#0f2a5f;color:#fff;font-weight:700;font-size:15px;text-align:left;padding:7px 8px}.ot tr.haus small{font-weight:400;opacity:.85}.ot tr.hs td{border-bottom:14px solid transparent;background-clip:padding-box}.ot tr.ges td{border-top:3px double currentColor;font-size:15px}.oh{margin:18px 0 0;padding:6px 10px;border-radius:6px;background:#0f2a5f;color:#fff}.ot td.warn{color:#c62828;font-weight:600}
+.ot tr.sum td{font-weight:700;border-top:2px solid var(--line)}.ulink{background:none;border:0;padding:6px 0;font:inherit;font-weight:700;color:var(--brand);text-decoration:underline;cursor:pointer}.chips.oreiter{overflow-x:auto;margin-top:8px}.chips.oreiter2 .chip{min-height:36px;padding:0 13px;font-size:14px}.ot tr.ges td{border-top:3px double currentColor;font-size:15px}.ot td.warn{color:#c62828;font-weight:600}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px}
 .filters.ort{grid-template-columns:2fr 1fr 1fr 1fr}.row .m b{color:var(--ink);font-weight:600}
 .filters input,.filters select,.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
@@ -511,28 +511,49 @@ function objFlaeche(box,o,ro){const U=oUnits(o);
   const sumRow=(cls,name,L)=>{const t=sumOf(L);return `<tr class="${cls}"><td>${esc(name)}</td><td>${m2(t.wf)}</td><td>${m2(t.bt)}</td><td>${m2(t.wf+t.bt)}</td><td>${m2(t.nf)}</td><td>${t.n?m2(t.pl):''}</td><td>${t.n?m2(t.ab):''}</td></tr>`};
   const ug=Object.fromEntries(U.map(u=>[u.e,u.g]));
   const rows=o.raeume.map((r,i)=>({...r,i,G:r.a==='Allgemeinfläche'?(r.g||''):(ug[r.e]||r.g||'')}));
-  const geo=[...new Set(rows.map(r=>r.G))].sort(gCmp);
+  /* Reiter: erst Haus, dann Geschoss. Kleine Projekte (ein Haus, bis 12 Einheiten) bleiben eine einzige Liste. */
+  const tabs=multi||U.length>12,ALLE='*',F=S.oFl&&S.oFl.pid===S.pid?S.oFl:(S.oFl={pid:S.pid,h:HS[0],g:ALLE});
+  if(F.h!==ALLE&&!HS.includes(F.h)||F.h===ALLE&&!multi)F.h=HS[0];
+  const ges=tabs&&F.h===ALLE,inH=x=>!multi||F.h===ALLE||oHaus(x)===F.h,geoH=[...new Set(rows.filter(inH).map(r=>r.G))].sort(gCmp);
+  if(ges||!geoH.includes(F.g))F.g=ALLE;
+  const geo=tabs?geoH.filter(g=>g===F.g):geoH,ueb=tabs&&F.g===ALLE,UH=U.filter(inH),UG=ueb?UH:UH.filter(u=>u.g===F.g);
+  const gName=g=>g||'ohne Geschoss';
+  const chip=(k,v,on,l)=>`<button class="chip ${on?'on':''}" ${k}="${esc(v)}" aria-pressed="${on}">${esc(l)}</button>`;
+  const leiste=!tabs?'':`${multi?`<div class="chips oreiter" role="group" aria-label="Haus">${HS.map((h,i)=>chip('data-fh',i,F.h===h,oHName(h))).join('')}${chip('data-fh',ALLE,ges,'Alle Häuser')}</div>`:''}${ges?'':`<div class="chips oreiter oreiter2" role="group" aria-label="Geschoss">${chip('data-fg',-1,ueb,'Übersicht')}${geoH.map((g,i)=>chip('data-fg',i,F.g===g,gName(g))).join('')}</div>`}`;
+  /* Zeile der Übersicht, führt beim Antippen in das Haus bzw. Geschoss */
+  const linkRow=(attr,name,L)=>{const n=L.length+(L.length===1?' Einheit':' Einheiten');return sumRow('ueb',name,L).replace(/<td>.*?<\/td>/,`<td><button class="ulink" ${attr}>${esc(name)}</button> <small class="hint">${n}</small></td>`)};
   const unitRow=u=>{const pl=o.plan[u.e],has=pl!=null&&pl!=='',d=has?u.wf+u.bt-Number(pl):0;return `<tr><td><b>${esc(u.e)}</b></td><td>${m2(u.wf)}</td><td>${m2(u.bt)}</td><td><b>${m2(u.wf+u.bt)}</b></td><td>${m2(u.nf)}</td><td>${ro?(has?m2(pl):'–'):`<button class="mini" data-opl="${esc(u.e)}">${has?m2(pl):'eintragen'}</button>`}</td><td class="${has&&Math.abs(d)>=0.05?'warn':''}">${has?m2(d):''}</td></tr>`};
-  const gsRows=L0=>{const gs=[...new Set(L0.map(u=>u.g))].sort(gCmp);return gs.map(g=>{const L=L0.filter(u=>u.g===g);return `<tr class="grp"><td colspan="7">${esc(g||'ohne Geschoss')}</td></tr>${L.map(unitRow).join('')}${gs.length>1?sumRow('sub','Summe '+(g||''),L):''}`}).join('')};
+  const gsRows=L0=>{const gs=[...new Set(L0.map(u=>u.g))].sort(gCmp);return gs.map(g=>{const L=L0.filter(u=>u.g===g);return `<tr class="grp"><td colspan="7">${esc(gName(g))}</td></tr>${L.map(unitRow).join('')}${gs.length>1?sumRow('sub','Summe '+(g||''),L):''}`}).join('')};
+  const hSum=()=>multi?sumRow('sum','Summe '+oHName(F.h),UH):'';
+  const body=!tabs?gsRows(U):ges?HS.map((h,i)=>[h,i,U.filter(u=>oHaus(u)===h)]).filter(x=>x[2].length).map(([h,i,L])=>linkRow(`data-fh="${i}"`,oHName(h),L)).join('')
+    :ueb?geoH.map((g,i)=>[g,i,UH.filter(u=>u.g===g)]).filter(x=>x[2].length).map(([g,i,L])=>linkRow(`data-fg="${i}"`,gName(g),L)).join('')+hSum()
+    :(UG.length?UG.map(unitRow).join('')+sumRow('sub','Summe '+gName(F.g),UG):`<tr><td colspan="7" class="hint">Keine Wohnungen in diesem Geschoss.</td></tr>`)+hSum();
+  const allgS=tabs&&!ges?allg.filter(r=>inH(r)&&(ueb||(r.g||'')===F.g)):allg,sAS=allgS.reduce((a,r)=>a+(Number(r.f)||0),0);
   box.innerHTML=`<div class="box"><div class="loc"><h3 style="flex:1;margin:0">Flächen je Wohneinheit</h3>${o.raeume.length?'<button class="btn" id="oCsv">⬇ CSV</button>':''}</div>
-   ${U.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Wohnfläche ohne Balkon</th><th>Balkon/ Terrasse ½</th><th>Wohnfläche gesamt</th><th>Nutzfläche</th><th>lt. Plan</th><th>Abw.</th></tr></thead><tbody>
-   ${multi?HS.map(h=>{const L=U.filter(u=>oHaus(u)===h);return L.length?`<tr class="haus"><td colspan="7">${esc(oHName(h))} <small>· ${L.length} ${L.length===1?'Einheit':'Einheiten'}</small></td></tr>${gsRows(L)}${sumRow('sum hs','Summe '+oHName(h),L)}`:''}).join(''):gsRows(U)}
+   ${leiste}${U.length?`<div style="overflow-x:auto"><table class="ot"><thead><tr><th>Einheit</th><th>Wohnfläche ohne Balkon</th><th>Balkon/ Terrasse ½</th><th>Wohnfläche gesamt</th><th>Nutzfläche</th><th>lt. Plan</th><th>Abw.</th></tr></thead><tbody>
+   ${body}
    ${sumRow('sum'+(multi?' ges':''),multi?'Gesamtsumme':'Summe',U)}</tbody></table></div>
-   <p style="margin:10px 2px 0"><b>Allgemeinflächen: ${m2(sA)} m²</b> <span class="hint">(${allg.length} Räume${multi?' · '+HS.map(h=>[h,allg.filter(r=>oHaus(r)===h)]).filter(x=>x[1].length).map(([h,L])=>esc(oHName(h))+': '+m2(L.reduce((a,r)=>a+(Number(r.f)||0),0))+' m²').join(' · '):''})</span></p>
+   <p style="margin:10px 2px 0"><b>Allgemeinflächen${tabs&&!ges&&(multi||!ueb)?' '+esc([multi?oHName(F.h):'',ueb?'':gName(F.g)].filter(Boolean).join(', ')):''}: ${m2(sAS)} m²</b> <span class="hint">(${allgS.length} ${allgS.length===1?'Raum':'Räume'}${ges?' · '+HS.map(h=>[h,allg.filter(r=>oHaus(r)===h)]).filter(x=>x[1].length).map(([h,L])=>esc(oHName(h))+': '+m2(L.reduce((a,r)=>a+(Number(r.f)||0),0))+' m²').join(' · '):tabs?' · im ganzen Projekt '+m2(sA)+' m²':''})</span></p>
    <p class="hint" style="margin:6px 2px 0">Wohnfläche nach Wohnflächenverordnung: Balkone und Terrassen zur Hälfte. Nutzfläche = Abstellräume außerhalb der Wohnung.</p>`
    :`<p class="hint">Noch keine Flächen erfasst. Lege Räume mit Einheit, Geschoss, Art und Fläche an – die Übersicht je Wohneinheit rechnet sich daraus.</p>`}</div>
    <div class="box"><h3>Hinweise</h3>${ro?`<p style="white-space:pre-wrap">${esc(o.notiz)||'<span class="hint">–</span>'}</p>`:`<textarea id="oNz" rows="4" placeholder="z. B. Grundlage, Annahmen, offene Punkte">${esc(o.notiz)}</textarea>`}</div>
-   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">Räume nach Geschoss und Wohneinheit</h3>${ro?'':'<button class="btn y" id="oAdd">+ Raum</button>'}</div>
-   ${HS.map(h=>{const RH=multi?rows.filter(r=>oHaus(r)===h):rows;return (multi&&RH.length?`<h3 class="oh">${esc(oHName(h))}</h3>`:'')+geo.map(g=>{const R=RH.filter(r=>r.G===g);if(!R.length)return '';const es=[...new Set(R.map(r=>r.e))].sort((a,b)=>(a==='Allgemein')-(b==='Allgemein')||deCmp(a,b));
-     return `<h4 class="og">${esc(g||'ohne Geschoss')}</h4>`+es.map(e=>`<h5 style="margin:8px 0 2px">${esc(e)}</h5>`+R.filter(r=>r.e===e).map(r=>`<button class="dr" data-or="${r.i}" ${ro?'disabled':''}><span><b>${esc(r.r||'Raum')}</b> <small class="hint">${esc([r.g&&r.g!==g?r.g:'',r.a].filter(Boolean).join(' · '))}${r.h?' · '+esc(r.h):''}</small></span><span>${r.f==null?'–':m2(r.f)+' m²'}${r.a==='Balkon/Terrasse'?' <small class="hint">(½)</small>':''}</span></button>`).join('')).join('')}).join('')}).join('')||'<p class="hint">Keine Räume.</p>'}</div>`;
+   <div class="box"><div class="loc"><h3 style="flex:1;margin:0">${tabs&&!ueb?'Räume '+esc([multi?oHName(F.h):'',gName(F.g)].filter(Boolean).join(', ')):'Räume nach Geschoss und Wohneinheit'}</h3>${ro?'':'<button class="btn y" id="oAdd">+ Raum</button>'}</div>
+   ${ueb&&rows.length?`<p class="hint">Oben ${ges?'ein Haus und ':''}ein Geschoss wählen, dann erscheinen hier die einzelnen Räume.</p>`:geo.map(g=>{const R=rows.filter(inH).filter(r=>r.G===g);if(!R.length)return '';const es=[...new Set(R.map(r=>r.e))].sort((a,b)=>(a==='Allgemein')-(b==='Allgemein')||deCmp(a,b));
+     return `<h4 class="og">${esc(g||'ohne Geschoss')}</h4>`+es.map(e=>`<h5 style="margin:8px 0 2px">${esc(e)}</h5>`+R.filter(r=>r.e===e).map(r=>`<button class="dr" data-or="${r.i}" ${ro?'disabled':''}><span><b>${esc(r.r||'Raum')}</b> <small class="hint">${esc([r.g&&r.g!==g?r.g:'',r.a].filter(Boolean).join(' · '))}${r.h?' · '+esc(r.h):''}</small></span><span>${r.f==null?'–':m2(r.f)+' m²'}${r.a==='Balkon/Terrasse'?' <small class="hint">(½)</small>':''}</span></button>`).join('')).join('')}).join('')||'<p class="hint">Keine Räume.</p>'}</div>`;
   if($('#oCsv'))$('#oCsv').onclick=()=>objCsv(o);
+  /* Reiterwechsel: angefangene Hinweise vorher sichern, Reiterzeile an ihrer Stelle auf dem Bildschirm lassen */
+  const wechsel=f=>{const nz=$('#oNz');if(nz&&nz.value!==o.notiz){clearTimeout(t);const n=objOf();n.notiz=nz.value;objPut(n)}f();const y=box.getBoundingClientRect().top;objFlaeche(box,objOf(),ro);window.scrollBy(0,box.getBoundingClientRect().top-y);const c=box.querySelectorAll('.chips.oreiter .on');c.forEach(e=>{const p=e.parentElement;p.scrollLeft=e.offsetLeft-p.offsetLeft-(p.clientWidth-e.offsetWidth)/2})};
+  let t;
+  box.querySelectorAll('[data-fh]').forEach(b=>b.onclick=()=>wechsel(()=>{F.h=b.dataset.fh===ALLE?ALLE:HS[Number(b.dataset.fh)]}));
+  box.querySelectorAll('[data-fg]').forEach(b=>b.onclick=()=>wechsel(()=>{const i=Number(b.dataset.fg);F.g=i<0?ALLE:geoH[i]}));
   if(ro)return;
-  let t;$('#oNz').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{const n=objOf();n.notiz=e.target.value;objPut(n)},800)};
-  $('#oAdd').onclick=()=>objRoom(null);
+  $('#oNz').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{const n=objOf();n.notiz=e.target.value;objPut(n)},800)};
+  $('#oAdd').onclick=()=>objRoom(null,ueb?null:{g:F.g,x:(L=>L.filter(x=>x.a!=='Allgemeinfläche').pop()||L.pop())(rows.filter(x=>inH(x)&&x.G===F.g))});
   box.querySelectorAll('[data-or]').forEach(b=>b.onclick=()=>objRoom(Number(b.dataset.or)));
   box.querySelectorAll('[data-opl]').forEach(b=>b.onclick=async()=>{const e=b.dataset.opl,n=objOf();const v=await askText(`Wohnfläche lt. Plan für ${e} (m²)`,fNum(n.plan[e]));if(v==null)return;
     const x=pNum(v);if(x==null){delete n.plan[e]}else if(isNaN(x)){toast('Bitte eine Zahl eingeben');return}else n.plan[e]=x;objSave(n)})}
-function objRoom(i){const o=objOf();const last=o.raeume[o.raeume.length-1]||{};const r=i==null?{e:last.e||'WE 1',g:last.g||'EG',r:'',a:'Wohnraum',f:'',k:null,h:''}:{...o.raeume[i]};
+/* vor = gewähltes Geschoss: ein neuer Raum startet dort mit der zuletzt erfassten Einheit */
+function objRoom(i,vor){const o=objOf();const last=vor?{...(vor.x||{}),g:vor.g}:o.raeume[o.raeume.length-1]||{};const r=i==null?{e:last.e||'WE 1',g:last.g||'EG',r:'',...(vor&&last.a==='Allgemeinfläche'?{a:last.a,h:last.h||''}:{a:'Wohnraum',h:''}),f:'',k:null}:{...o.raeume[i]};
   const E=[...new Set(o.raeume.map(x=>x.e).filter(Boolean))],G=[...new Set(['KG','EG','1. OG','2. OG','DG',...o.raeume.map(x=>x.g).filter(Boolean)])].sort(gCmp);
   const b=dlg(`<p><b>${i==null?'Neuer Raum':'Raum bearbeiten'}</b></p>
    <div class="two"><div class="f"><label for="orE">Einheit</label><input id="orE" list="orEl" value="${esc(r.e)}"><datalist id="orEl">${[...E,'Allgemein'].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div class="f"><label for="orG">Geschoss</label><input id="orG" list="orGl" value="${esc(r.g||'')}"><datalist id="orGl">${G.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div></div>
